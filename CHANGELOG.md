@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/rx-twitter/rx-twitter/compare/v3.2.0...v3.2.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **docker:** compose.yml.example の Bot イメージ名を実際の公開先に直す ([1ef8302](https://github.com/rx-twitter/rx-twitter/commit/1ef8302a23eb5aac13d53e22df0ff05e3338bb7b))
+
 ## [3.2.0](https://github.com/rx-twitter/rx-twitter/compare/v3.1.2...v3.2.0) (2026-11-13)
 
 
