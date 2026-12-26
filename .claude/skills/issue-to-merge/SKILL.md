@@ -5,7 +5,7 @@ description: Drive a GitHub issue from intake to a green, reviewed PR in this re
 
 # issue-to-merge
 
-このリポジトリ（`rx-twitter/rx-twitter`、Dashboard は submodule `rx-twitter/rx-twitter-dashboard`）で、
+このリポジトリ（`rx-twitter/rx-twitter`、Dashboard は別リポジトリ `rx-twitter/rx-twitter-dashboard`）で、
 機能追加・改修を「起票 → 設計 Q&A → TDD 実装 → 品質ゲート → レビュー対応 → CI 緑 → 動作確認」まで
 一貫して進めるための手引き。今回うまくいった進め方を再現する。
 

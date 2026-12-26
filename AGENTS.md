@@ -4,7 +4,7 @@
 
 - Discord Bot。Twitter/X の URL を検出し、vxTwitter/FxTwitter API から内容を取得して Embed 展開する。
 - TypeScript モノレポ (npm workspaces: `packages/*`)。
-- Dashboard (Web UI) は Git サブモジュール（別リポジトリ `t1nyb0x/discord-twitter-embed-rx-dashboard`）。
+- Dashboard (Web UI) は別リポジトリ [`rx-twitter/rx-twitter-dashboard`](https://github.com/rx-twitter/rx-twitter-dashboard) で管理する。このリポジトリには含まれない。
 
 ## 技術スタック
 
@@ -232,6 +232,6 @@ app:<domain>:<id>:<field>
 ## 注意点 / 制約
 
 - `packages/shared/` は Dashboard との共通コード。Bot 側の変更時は Dashboard 互換性に注意。
-- Dashboard は Git サブモジュール。`dashboard/` 以下は別リポジトリ。
+- Dashboard の変更は別リポジトリで行う。両方にまたがる変更は、それぞれのリポジトリに Issue / PR を立てて相互にリンクする。
 - compose.yml は開発用、compose.yml.example は本番デプロイ用（GHCR）。
 - `.config/` ディレクトリにアプリ設定ファイル。
