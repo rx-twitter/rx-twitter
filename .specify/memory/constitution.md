@@ -111,8 +111,8 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 | ストレージ           | Redis（返信ログ・重複排除）                 |
 | ロギング             | Winston + winston-daily-rotate-file         |
 | コンテナ             | Docker + Docker Compose                     |
-| パッケージ管理       | npm workspaces（bot / dashboard / shared）  |
-| ダッシュボード       | Astro.js（Git サブモジュール）              |
+| パッケージ管理       | npm workspaces（`packages/*`）              |
+| ダッシュボード       | Astro.js（別リポジトリ）                    |
 
 **制約**:
 
@@ -155,4 +155,4 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 
 ---
 
-**バージョン**: 1.0.0 | **批准日**: 2026-04-05 | **最終修正日**: 2026-04-05
+**バージョン**: 1.0.1 | **批准日**: 2026-04-05 | **最終修正日**: 2026-12-26
