@@ -9,7 +9,6 @@ import { buildTweetBody, formatPollOptions, truncate } from "./tweetText.js";
  */
 export class DiscordEmbedBuilder {
   private readonly embedColor = 9016025;
-  private readonly br = "\n";
   private readonly maxTitleLength = 256;
   private readonly maxDescriptionLength = 4096;
   private readonly maxPollFieldLength = 1024;
