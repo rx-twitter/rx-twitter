@@ -3,6 +3,8 @@
   "baseBranchPatterns": ["develop"],
   "extends": ["config:best-practices"],
   "minimumReleaseAge": "7 days",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 10,
   "postUpdateOptions": ["npmDedupe"],
   "packageRules": [
     {
@@ -10,6 +12,15 @@
       "matchDatasources": ["npm"],
       "matchUpdateTypes": ["lockFileMaintenance"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "本番に影響しない開発ツールの minor / patch を 1 つの PR にまとめる。対象の条件は docs/adr/0010-renovate-group-dev-tools.md を参照",
+      "matchDatasources": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchPackageNames": ["@types/node", "@vitest/**", "lint-staged", "oxfmt", "oxlint", "tsx", "vitest"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev tools",
+      "groupSlug": "dev-tools"
     }
   ],
   "hostRules": [

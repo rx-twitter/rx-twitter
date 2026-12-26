@@ -5,7 +5,7 @@ description: Drive a GitHub issue from intake to a green, reviewed PR in this re
 
 # issue-to-merge
 
-このリポジトリ（`rx-twitter/rx-twitter`、Dashboard は submodule `rx-twitter/rx-twitter-dashboard`）で、
+このリポジトリ（`rx-twitter/rx-twitter`、Dashboard は別リポジトリ `rx-twitter/rx-twitter-dashboard`）で、
 機能追加・改修を「起票 → 設計 Q&A → TDD 実装 → 品質ゲート → レビュー対応 → CI 緑 → 動作確認」まで
 一貫して進めるための手引き。今回うまくいった進め方を再現する。
 
@@ -65,7 +65,7 @@ npm run test:unit     # vitest（全ユニット）
 
 - 実 Redis が要る統合テストは `RUN_REDIS_INTEGRATION=1` のときだけ走る設計にする（未設定で skip → ローカル/CI で Redis 無しでも壊れない）。ローカル検証は Docker の使い捨て Redis で:
   ```bash
-  docker run -d --name twrx-test-redis -p 6390:6379 redis:8.10.2-alpine
+  docker run -d --name twrx-test-redis -p 6390:6379 redis:8.10.3-alpine
   RUN_REDIS_INTEGRATION=1 REDIS_URL=redis://127.0.0.1:6390 npx vitest run tests/integration/<x>.test.ts
   docker rm -f twrx-test-redis
   ```

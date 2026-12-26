@@ -4,7 +4,7 @@
 
 - Discord Bot。Twitter/X の URL を検出し、vxTwitter/FxTwitter API から内容を取得して Embed 展開する。
 - TypeScript モノレポ (npm workspaces: `packages/*`)。
-- Dashboard (Web UI) は Git サブモジュール（別リポジトリ `t1nyb0x/discord-twitter-embed-rx-dashboard`）。
+- Dashboard (Web UI) は別リポジトリ [`rx-twitter/rx-twitter-dashboard`](https://github.com/rx-twitter/rx-twitter-dashboard) で管理する。このリポジトリには含まれない。
 
 ## 技術スタック
 
@@ -189,7 +189,7 @@ scope は省略可能。description は日本語でも英語でもよいが、�
 - 実 Redis を要するテスト: `describe.skipIf(!RUN)` で `RUN_REDIS_INTEGRATION=1` のときだけ実行する。CI では `integration-redis` ジョブが Redis サービス付きで `tests/integration` をディレクトリ指定で実行する（`RUN_LIVE_API_TESTS` は立てないので実 API のテストは skipped のまま残る）。
 
   ```bash
-  docker run -d --rm --name twrx-test-redis -p 6390:6379 redis:8.10.2-alpine
+  docker run -d --rm --name twrx-test-redis -p 6390:6379 redis:8.10.3-alpine
   RUN_REDIS_INTEGRATION=1 REDIS_URL=redis://127.0.0.1:6390 \
     npx vitest run tests/integration/channel-config.test.ts
   docker rm -f twrx-test-redis
@@ -232,6 +232,6 @@ app:<domain>:<id>:<field>
 ## 注意点 / 制約
 
 - `packages/shared/` は Dashboard との共通コード。Bot 側の変更時は Dashboard 互換性に注意。
-- Dashboard は Git サブモジュール。`dashboard/` 以下は別リポジトリ。
+- Dashboard の変更は別リポジトリで行う。両方にまたがる変更は、それぞれのリポジトリに Issue / PR を立てて相互にリンクする。
 - compose.yml は開発用、compose.yml.example は本番デプロイ用（GHCR）。
 - `.config/` ディレクトリにアプリ設定ファイル。
