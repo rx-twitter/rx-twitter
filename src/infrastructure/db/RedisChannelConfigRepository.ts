@@ -23,7 +23,6 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private readonly degradedModeCheckIntervalMs: number = 30 * 1000; // 30秒
   private subscriber: typeof redis | null = null;
   private isSubscribed: boolean = false;
-  private isShuttingDown: boolean = false;
   private healthCheckTimer: NodeJS.Timeout | null = null;
   private degradedModeTimer: NodeJS.Timeout | null = null;
 
@@ -310,8 +309,6 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
    * Graceful shutdown
    */
   async shutdown(): Promise<void> {
-    this.isShuttingDown = true;
-
     if (this.healthCheckTimer) {
       clearInterval(this.healthCheckTimer);
     }
