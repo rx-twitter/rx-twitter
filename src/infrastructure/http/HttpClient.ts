@@ -4,7 +4,6 @@ import { IFileSizeChecker } from "#/core/services/MediaHandler.js";
 import logger from "#/utils/logger.js";
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_RESPONSE_SIZE = 10 * 1024 * 1024; // 10MB
 
 /**
  * HTTPリクエストを担当
@@ -77,75 +76,6 @@ export class HttpClient implements IFileSizeChecker {
       }
 
       req.end();
-    });
-  }
-
-  /**
-   * GETリクエストを実行
-   * @param url リクエストURL
-   * @returns レスポンスボディ
-   */
-  async get(url: string): Promise<string> {
-    const startTime = Date.now();
-    logger.debug("HTTP GET request started", { url });
-
-    return new Promise((resolve, reject) => {
-      // getFileSize と同じ理由でタイマーを明示的に管理する
-      let settled = false;
-      let timer: NodeJS.Timeout | undefined;
-
-      const settle = (finish: () => void): void => {
-        settled = true;
-        if (timer) {
-          clearTimeout(timer);
-        }
-        finish();
-      };
-
-      const req = https
-        .get(url, (res) => {
-          let data = "";
-          let dataSize = 0;
-
-          res.on("data", (chunk) => {
-            dataSize += chunk.length;
-            if (dataSize > MAX_RESPONSE_SIZE) {
-              req.destroy(new Error(`Response exceeded maximum size of ${MAX_RESPONSE_SIZE} bytes`));
-              return;
-            }
-            data += chunk;
-          });
-
-          res.on("end", () => {
-            const duration = Date.now() - startTime;
-            if (res.statusCode === 200) {
-              logger.debug("HTTP GET request completed", {
-                url,
-                statusCode: res.statusCode,
-                responseSize: data.length,
-                duration: `${duration}ms`,
-              });
-              settle(() => resolve(data));
-            } else {
-              logger.error("HTTP GET request failed", { url, statusCode: res.statusCode, duration: `${duration}ms` });
-              settle(() => reject(new Error(`Request failed with status ${res.statusCode}`)));
-            }
-          });
-        })
-        .on("error", (err) => {
-          const duration = Date.now() - startTime;
-          settle(() => {
-            logger.error("HTTP GET request error", { url, error: err.message, duration: `${duration}ms` });
-            reject(err);
-          });
-        });
-
-      // リクエスト生成が同期的に throw した場合はここへ到達せず、タイマーも作られない
-      if (!settled) {
-        timer = setTimeout(() => {
-          req.destroy(new Error(`HTTP GET request timed out after ${REQUEST_TIMEOUT_MS}ms`));
-        }, REQUEST_TIMEOUT_MS);
-      }
     });
   }
 }

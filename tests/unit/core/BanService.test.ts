@@ -12,7 +12,6 @@ const createMockRepo = (): IBanRepository => ({
   removeBan: vi.fn(),
   isBanned: vi.fn(),
   listBans: vi.fn(),
-  getBan: vi.fn(),
 });
 
 const createBanEntry = (overrides: Partial<BanEntry> = {}): BanEntry => ({
@@ -203,26 +202,6 @@ describe("BanService", () => {
       const result = await service.listBans();
 
       expect(result).toEqual([]);
-    });
-  });
-
-  describe("getBan", () => {
-    it("BAN 情報を返す", async () => {
-      const entry = createBanEntry();
-      vi.mocked(mockRepo.getBan).mockResolvedValue(entry);
-
-      const result = await service.getBan("user-1", "user");
-
-      expect(result).toEqual(entry);
-      expect(mockRepo.getBan).toHaveBeenCalledWith("user-1", "user");
-    });
-
-    it("BAN されていない場合 null を返す", async () => {
-      vi.mocked(mockRepo.getBan).mockResolvedValue(null);
-
-      const result = await service.getBan("user-999", "user");
-
-      expect(result).toBeNull();
     });
   });
 });

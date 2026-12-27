@@ -77,7 +77,6 @@ describe("OwnerCommandHandler", () => {
       isUserBanned: vi.fn(),
       isGuildBanned: vi.fn(),
       listBans: vi.fn(),
-      getBan: vi.fn(),
     } as unknown as BanService;
 
     mockClient = createMockClient();

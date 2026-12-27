@@ -116,7 +116,6 @@ describe("MessageHandler", () => {
     } as unknown as MediaHandler;
 
     fileManager = {
-      createTempDirectory: vi.fn().mockResolvedValue("/tmp/test"),
       createDirectory: vi.fn().mockResolvedValue("/tmp/test/sub"),
       removeTempDirectory: vi.fn().mockResolvedValue(undefined),
       listFiles: vi.fn().mockResolvedValue([]),
@@ -128,7 +127,6 @@ describe("MessageHandler", () => {
 
     replyLogger = {
       logReply: vi.fn().mockResolvedValue(undefined),
-      addReply: vi.fn().mockResolvedValue(undefined),
       popReply: vi.fn().mockResolvedValue(null),
       deleteReply: vi.fn().mockResolvedValue(undefined),
     };
@@ -459,8 +457,6 @@ describe("MessageHandler", () => {
 
     it("メディア取得に失敗した場合はエラーメッセージを返す", async () => {
       const { message, replyMessage } = setupSpoiler();
-      // downloadVideoAttachments が実際に呼ぶのは createDirectory。
-      // createTempDirectory を落としても経路に影響しない
       vi.mocked(fileManager.createDirectory).mockRejectedValue(new Error("disk full"));
       await handler.handleMessage(createMockClient(), message);
 

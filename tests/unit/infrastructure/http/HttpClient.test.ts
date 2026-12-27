@@ -5,7 +5,7 @@ vi.mock("#/utils/logger.js", () => ({
 }));
 
 vi.mock("node:https", () => ({
-  default: { request: vi.fn(), get: vi.fn() },
+  default: { request: vi.fn() },
 }));
 
 import https from "node:https";
@@ -63,14 +63,6 @@ const stubRequest = (req: FakeRequest, res?: ResponseLike): void => {
     if (res) cb?.(res);
     return req;
   }) as unknown as typeof https.request);
-};
-
-/** https.get を差し替える。res を渡した場合のみレスポンスコールバックを呼ぶ */
-const stubGet = (req: FakeRequest, res?: ResponseLike): void => {
-  vi.mocked(https.get).mockImplementation(((_url: unknown, cb?: (r: unknown) => void) => {
-    if (res) cb?.(res);
-    return req;
-  }) as unknown as typeof https.get);
 };
 
 describe("HttpClient", () => {
@@ -151,62 +143,6 @@ describe("HttpClient", () => {
       await vi.advanceTimersByTimeAsync(30_000);
 
       expect(logger.error).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("get", () => {
-    const respondWith = (body: string, statusCode = 200) => {
-      const req = createFakeRequest();
-      stubGet(req, {
-        statusCode,
-        headers: {},
-        on: vi.fn((event: string, fn: (chunk?: unknown) => void) => {
-          if (event === "data") fn(body);
-          if (event === "end") fn();
-        }),
-      });
-      return req;
-    };
-
-    it("レスポンスボディを返す", async () => {
-      respondWith("hello");
-
-      await expect(client.get("https://example.test/a.json")).resolves.toBe("hello");
-    });
-
-    it("成功後に時間が経過しても error ログを出さない", async () => {
-      const req = respondWith("hello");
-
-      await client.get("https://example.test/a.json");
-      await vi.advanceTimersByTimeAsync(30_000);
-
-      expect(logger.error).not.toHaveBeenCalled();
-      expect(req.destroy).not.toHaveBeenCalled();
-    });
-
-    it("リクエスト生成が同期的に throw してもタイマーを残さない", async () => {
-      vi.mocked(https.get).mockImplementation((() => {
-        throw new Error("Invalid URL");
-      }) as unknown as typeof https.get);
-
-      await expect(client.get("not-a-url")).rejects.toThrow(/Invalid URL/);
-
-      expect(vi.getTimerCount()).toBe(0);
-      // 残っていれば undefined.destroy() が投げられ、この行で失敗する
-      await vi.advanceTimersByTimeAsync(30_000);
-    });
-
-    it("応答が返らない場合はタイムアウトして reject する", async () => {
-      const req = createFakeRequest();
-      stubGet(req);
-
-      const promise = client.get("https://example.test/slow.json");
-      const assertion = expect(promise).rejects.toThrow(/timed out/);
-
-      await vi.advanceTimersByTimeAsync(10_000);
-      await assertion;
-
-      expect(req.destroy).toHaveBeenCalledTimes(1);
     });
   });
 });

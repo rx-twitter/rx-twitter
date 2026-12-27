@@ -94,7 +94,7 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
     // --- src/index.ts と同じ順で組む ---
     // Infrastructure 層
     const httpClient = new HttpClient();
-    const fileManager = new FileManager(path.join("/tmp", "twitterrx-e2e"));
+    const fileManager = new FileManager();
     const videoDownloader = new VideoDownloader();
     const replyLogger = new RedisReplyLogger();
 
