@@ -141,26 +141,6 @@ describe("HealthServer", () => {
       expect(server.listeningPort).toBeGreaterThan(0);
       await expect(server.stop()).resolves.toBeUndefined();
     });
-
-    it("should use default port 9090 when no port specified and no env var", () => {
-      delete process.env.HEALTH_PORT;
-      const s = new HealthServer(deps);
-      expect((s as unknown as { port: number }).port).toBe(9090);
-    });
-
-    it("should use HEALTH_PORT env var when no constructor port given", () => {
-      process.env.HEALTH_PORT = "8080";
-      const s = new HealthServer(deps);
-      expect((s as unknown as { port: number }).port).toBe(8080);
-      delete process.env.HEALTH_PORT;
-    });
-
-    it("should prefer constructor port over env var", () => {
-      process.env.HEALTH_PORT = "8080";
-      const s = new HealthServer(deps, 3000);
-      expect((s as unknown as { port: number }).port).toBe(3000);
-      delete process.env.HEALTH_PORT;
-    });
   });
 
   // -----------------------------------------------------------

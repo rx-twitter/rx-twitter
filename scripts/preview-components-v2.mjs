@@ -1,8 +1,7 @@
 /**
  * Components v2 の見え方を実サーバーで確認するためのスクリプト。
  *
- * #548 の 3b（送信分岐）で全 guild の既定が v2 に切り替わるため、
- * その前に実際のレイアウトを目視で確認する目的で用意した。
+ * 表示を変えたときに、実際のレイアウトを目視で確かめるために使う。
  *
  * 使い方:
  *   npm run build
@@ -21,8 +20,7 @@
 import { Client, GatewayIntentBits, MessageFlags } from "discord.js";
 
 import { ComponentsV2Builder } from "../dist/adapters/discord/ComponentsV2Builder.js";
-import { DiscordEmbedBuilder } from "../dist/adapters/discord/EmbedBuilder.js";
-import { TwitterAdapter } from "../dist/adapters/twitter/TwitterAdapter.js";
+import { createTwitterAdapters } from "../dist/composition.js";
 
 const token = process.env.DISCORD_TOKEN;
 const channelId = process.env.CHANNEL_ID;
@@ -50,7 +48,7 @@ const baseTweet = {
 
 const photo = (n) => ({ url: img(n), thumbnailUrl: img(n), type: "photo" });
 
-/** 確認したいパターン。左が v1、右が v2 で並べて送る */
+/** 確認したいパターン */
 const patterns = [
   { name: "1. テキストのみ", tweet: { ...baseTweet } },
   { name: "2. 画像1枚", tweet: { ...baseTweet, media: [photo(1)] } },
@@ -108,7 +106,7 @@ const resolveTargets = async () => {
   const tweetUrl = process.env.TWEET_URL;
 
   if (tweetUrl) {
-    const tweet = await TwitterAdapter.createDefault().fetchTweet(tweetUrl);
+    const tweet = await createTwitterAdapters().twitterAdapter.fetchTweet(tweetUrl);
     if (!tweet) {
       throw new Error(`ツイートを取得できませんでした: ${tweetUrl}`);
     }
@@ -120,8 +118,7 @@ const resolveTargets = async () => {
 };
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const v2 = new ComponentsV2Builder();
-const v1 = new DiscordEmbedBuilder();
+const builder = new ComponentsV2Builder();
 
 client.once("clientReady", async () => {
   try {
@@ -137,15 +134,12 @@ client.once("clientReady", async () => {
     for (const p of targets) {
       await channel.send(`## ${p.name}`);
 
-      // v1（従来の Embed）
-      await channel.send({ content: "**v1**", embeds: v1.build(p.tweet) });
-
       // 動画は URL をそのまま埋め込む。ダウンロードも添付も不要
       const videoUrls = (p.tweet.media ?? []).filter((m) => m.type === "video").map((m) => m.url);
       await channel.send({
         flags: MessageFlags.IsComponentsV2,
         components: [
-          v2.build({
+          builder.build({
             tweet: p.tweet,
             spoiler: p.spoiler ?? false,
             videoUrls,

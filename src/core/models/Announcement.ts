@@ -79,6 +79,12 @@ export interface DeadLetterRecord {
   attempts?: number;
 }
 
+/** 配信を打ち切ったお知らせの通知内容 */
+export interface DeadLetterInfo extends DeadLetterRecord {
+  /** 内容を読み取れなかった場合は無い */
+  announcement?: Announcement;
+}
+
 /**
  * 1ギルドへの配信対象情報
  */

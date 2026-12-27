@@ -1,5 +1,8 @@
 # discord-twitter-embed-rx コンスティテューション
 
+ここには必ず守る原則だけを置く。設計の具体的な基準（責務の粒度、DI、DRY、KISS、避ける実装）は
+`AGENTS.md` の「設計のルール」に従う。原則どうしがぶつかったら KISS を優先する。
+
 ## コア原則
 
 ### I. クリーンコード（交渉不可）
@@ -10,7 +13,8 @@
 - 意図が自明な命名を採用すること（省略形・単一文字変数名は原則禁止）。
 - 関数・メソッドは副作用を最小化し、戻り値の型を明示すること。
 - 魔法の数値・文字列はすべて定数または Enum として抽出すること。
-- コードの重複は即座に抽象化し、同じロジックを2箇所以上に書かないこと（DRY）。
+- 同じ知識やルールは1か所だけで定義すること（DRY）。見た目が似ているだけで、
+  変更される理由が違うコードは共通化しないこと。
 
 **根拠**: レイヤードアーキテクチャ（Core / Adapter / Infrastructure）を持つこの構成では、
 各層の境界を越えるコードの可読性がバグ混入リスクと直結する。
@@ -55,7 +59,7 @@ function handleMessage(message: Message | null): void {
 
 - 依存関係は引数注入（DI）で渡し、モジュール内部でのハードコードを禁止する。
 - Discord.js・外部 Twitter API など副作用を持つライブラリへの直接呼び出しは、
-  薄いアダプター層（`ITwitterAdapter`・`EmbedBuilder` など）を介してのみ行う。
+  薄いアダプター層（`ITwitterAdapter`・`ComponentsV2Builder` など）を介してのみ行う。
 - テスト対象の関数は純粋関数を優先し、グローバル状態への依存を最小化すること。
 - Vitest を用いたユニットテストを各ドメインモジュールに対して作成すること。
 
@@ -65,17 +69,17 @@ Discord イベントハンドリングと外部 API 呼び出しは実装が複�
 
 ---
 
-### IV. メソッドサイズ制限
+### IV. 関数は1つのことだけをする
 
-関数・メソッドの行数は原則 **30行以内** とする。\
-複雑な処理（音声デコード、シーケンス評価ロジック等）は **最大60行** まで認める。
+1つの関数・メソッドは1つのことだけをしなければならない（MUST）。
 
-- 30行を超える場合は、コードレビュー時にレビュアーへ超過理由を明示すること（MUST）。
-- 60行を超えることは、いかなる理由があっても許可しない（MUST NOT）。
-- 行数制限を超えそうな場合、まず責務の分割（原則V）を検討すること。
+- 名前で説明しきれない関数は分けること。
+- 計算や判断は純粋関数にし、通信・保存・送信などの副作用と分けること。
+- 行数を合否の基準にしないこと。30行を超えたら、責務が混ざっていないか見直すきっかけにする。
+- 行数を減らすためだけに、単なる委譲や意味のない分割を増やさないこと。
 
-**根拠**: 認知負荷の上限を設けることで、コードレビューの質と速度を保つ。
-行数制限は設計の問題を早期に顕在化させるセーフガードでもある。
+**根拠**: 読みにくさの原因は行数そのものではなく、責務の混在にある。
+行数の上限を守るための分割は、処理の流れを追いにくくする。
 
 ---
 
@@ -85,9 +89,11 @@ Discord イベントハンドリングと外部 API 呼び出しは実装が複�
 を持たなければならない（MUST）。
 
 - Discord のイベントハンドリングはアダプター層（`adapters/discord/`）に閉じること。
-- Twitter API との通信はインフラ層（`adapters/twitter/`）に閉じること。
+- Twitter API との通信は `src/fxtwitter/`・`src/vxtwitter/` と、それらが使う
+  `infrastructure/http/` に閉じること。取得結果の `Tweet` への変換は `adapters/twitter/` が担う。
 - Core 層（`core/`）は外部ライブラリに依存してはならない（MUST NOT）。
-- ファイル名はその責務を端的に表すこと（例: `TweetProcessor.ts`, `EmbedBuilder.ts`）。
+  同じリポジトリの共有パッケージ `@rx-twitter/shared` は使ってよい。
+- ファイル名はその責務を端的に表すこと（例: `TweetProcessor.ts`, `ComponentsV2Builder.ts`）。
 
 **根拠**: SRP への違反は変更影響範囲を拡大し、テスト設計を困難にする。
 Discord Bot では Discord イベント処理・Twitter API 通信・ビジネスロジックが
@@ -101,14 +107,14 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 | -------------------- | ------------------------------------------- |
 | 言語                 | TypeScript（strict モード必須）             |
 | ランタイム           | Node.js                                     |
-| ビルド               | tsc + tsc-alias                             |
+| ビルド               | tsc                                         |
 | 実行（開発）         | tsx                                         |
 | テスト               | Vitest（unit / integration / e2e）          |
 | リント               | oxlint                                      |
 | フォーマット         | oxfmt                                       |
 | Discord クライアント | discord.js v14                              |
 | 外部 Twitter API     | vxTwitter / fxTwitter（フォールバック構成） |
-| ストレージ           | Redis（返信ログ・重複排除）                 |
+| ストレージ           | Redis（チャンネル設定・返信ログ・BAN など） |
 | ロギング             | Winston + winston-daily-rotate-file         |
 | コンテナ             | Docker + Docker Compose                     |
 | パッケージ管理       | npm workspaces（`packages/*`）              |
@@ -121,7 +127,8 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 - Core 層から Node.js 固有の API（`fs`・`net` 等）を直接呼び出してはならない（MUST NOT）。
   Infrastructure 層のモジュールを介すること。
 - Redis クライアントはアプリケーション起動時に1度だけ初期化すること。
-- 外部 API（vxTwitter / fxTwitter）へのリクエストは必ず `HttpClient` を介すること。
+- 外部 API（vxTwitter / fxTwitter）へのリクエストは、生成クライアントが使う `orvalFetch` を
+  必ず介すること（ADR 0001）。
 
 ---
 
@@ -129,13 +136,15 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 
 すべての PR はマージ前に以下のゲートをパスしなければならない（MUST）:
 
-1. **Linting**: `oxlint src/` がエラーなしで通過すること。
-2. **フォーマット**: `oxfmt --check src/` がエラーなしで通過すること。
-3. **型チェック**: `tsc --noEmit` がエラーなしで通過すること。
-4. **ユニットテスト**: `vitest run` で全テストがグリーンであること。
-5. **カバレッジ**: Codecov へレポートが送信されること（CI で自動実行）。
-6. **メソッドサイズ**: 60行を超える関数が存在しないこと（レビュアーが目視確認）。
-7. **SRP チェック**: Core / Adapter / Infrastructure の責務が混在していないこと。
+1. **Lint**: `npm run lint` が警告・エラーともにゼロで通過すること。
+2. **型チェック**: `npm run compile:test` と `npm run compile:tests` がエラーなしで通過すること。
+3. **ビルド**: `npm run build` と `npm run verify:dist` が正常に完了すること。
+4. **テスト**: `npm run test:coverage` と、Redis を使う結合・E2E テストがすべて通過すること。
+   カバレッジは CI が Codecov へ送信する。
+5. **責務の確認**: 関数・クラスの責務が混ざっていないこと、Core / Adapter / Infrastructure の
+   境界を越えていないことを、レビュアーが確認すること。
+
+フォーマット（oxfmt）はコミット時に lint-staged が適用する。
 
 ---
 
@@ -155,4 +164,4 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 
 ---
 
-**バージョン**: 1.0.1 | **批准日**: 2026-04-05 | **最終修正日**: 2026-12-26
+**バージョン**: 2.0.1 | **批准日**: 2026-04-05 | **最終修正日**: 2026-12-27

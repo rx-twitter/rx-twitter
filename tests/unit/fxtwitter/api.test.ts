@@ -121,6 +121,17 @@ describe("FxTwitterApi", () => {
     expect(mockGet2StatusId).not.toHaveBeenCalled();
   });
 
+  it("通信エラーの内容を error で記録する", async () => {
+    mockGet2StatusId.mockRejectedValue(new Error("fetch failed"));
+
+    await api.getPostInformation("https://x.com/user/status/123");
+
+    expect(logger.error).toHaveBeenCalledWith(
+      "FxTwitterApi: API request failed",
+      expect.objectContaining({ message: "fetch failed" })
+    );
+  });
+
   it("通信エラー時は undefined を返す", async () => {
     mockGet2StatusId.mockRejectedValue(new Error("network error"));
 

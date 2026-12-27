@@ -25,26 +25,26 @@ plan.md（必須）、spec.md（ユーザーストーリーに必須）、resear
 - **単一プロジェクト**: リポジトリルートの `src/`、`tests/`
 - **Webアプリ**: `backend/src/`、`frontend/src/`
 - **モバイル**: `api/src/`、`ios/src/` または `android/src/`
-- melody-step はブラウザ向け Web アプリ: `src/` 配下に `audio/`・`game/`・`ui/`
+- このリポジトリは単一プロジェクト: `src/` 配下で `core/`・`adapters/`・`infrastructure/`
   の責務レイヤーを分離する（SRP 原則 V）
 - 以下のパスは単一プロジェクトを想定 - plan.mdの構造に基づいて調整
 
 ## コンスティテューション品質タスク（全フィーチャー共通）
 
-> 参照: `.specify/memory/constitution.md` v1.0.0\
+> 参照: `.specify/memory/constitution.md` v2.0.1\
 > 以下のタスクは全フィーチャーのフェーズ末尾にレビュータスクとして追加すること。
 
 - [ ] CQXX [P] クリーンコード確認: 命名・定数化・DRY を目視レビュー（原則 I）
 - [ ] CQXX [P] 早期リターン確認: `else`
       ブロック残存・ネスト2段超過がないか確認（原則 II）
-- [ ] CQXX [P] テスト容易性確認: DI 構造・Tone.js
-      アダプター層が設計通りか確認（原則 III）
-- [ ] CQXX [P] メソッドサイズ確認:
-      30行超過の関数を列挙し理由を記録、60行超過は修正（原則 IV）
-- [ ] CQXX [P] SRP 確認: UI / ゲームロジック /
-      オーディオの責務混在がないか確認（原則 V）
-- [ ] CQXX `deno lint && deno fmt --check && deno check` をすべてグリーンにする
-- [ ] CQXX `deno test` ですべてのテストがグリーンであることを確認
+- [ ] CQXX [P] テスト容易性確認: DI 構造・アダプター層が
+      設計通りか確認（原則 III）
+- [ ] CQXX [P] 関数の責務確認:
+      1つの関数が1つのことだけをしているか確認（原則 IV）
+- [ ] CQXX [P] SRP 確認: Core / Adapter /
+      Infrastructure の責務混在がないか確認（原則 V）
+- [ ] CQXX `npm run lint && npm run compile:test && npm run compile:tests && npm run build` をすべてグリーンにする
+- [ ] CQXX `npm run test:coverage` ですべてのテストがグリーンであることを確認
 
 <!--
   ============================================================================

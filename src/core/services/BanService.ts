@@ -6,7 +6,10 @@ import type { BanEntry, BanOperationResult, BanTargetType, IBanRepository } from
  * Core レイヤー: 外部依存なし。リポジトリ経由でデータを操作する。
  */
 export class BanService {
-  constructor(private readonly repository: IBanRepository) {}
+  constructor(
+    private readonly repository: IBanRepository,
+    private readonly now: () => Date = () => new Date()
+  ) {}
 
   /**
    * 対象（ユーザーまたはサーバー）を BAN する。
@@ -29,7 +32,7 @@ export class BanService {
       targetType,
       reason,
       bannedBy,
-      bannedAt: new Date().toISOString(),
+      bannedAt: this.now().toISOString(),
     };
 
     await this.repository.addBan(entry);
@@ -99,12 +102,5 @@ export class BanService {
    */
   async listBans(targetType?: BanTargetType): Promise<BanEntry[]> {
     return this.repository.listBans(targetType);
-  }
-
-  /**
-   * 1件の BAN 情報を取得する
-   */
-  async getBan(targetId: string, targetType: BanTargetType): Promise<BanEntry | null> {
-    return this.repository.getBan(targetId, targetType);
   }
 }

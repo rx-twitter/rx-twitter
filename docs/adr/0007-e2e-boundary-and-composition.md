@@ -1,6 +1,6 @@
 # ADR 0007: E2E は Discord と fetch だけを差し替え、依存グラフはテスト側で組む
 
-- Status: Accepted
+- Status: Accepted（「3. 依存グラフはテスト側で組む」は ADR 0011 で置き換え）
 - Date: 2026-08-13
 - Issue: #608
 

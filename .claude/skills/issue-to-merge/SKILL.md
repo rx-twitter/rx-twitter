@@ -32,7 +32,7 @@ description: Drive a GitHub issue from intake to a green, reviewed PR in this re
 
 1. **現状把握**: 触る周辺を読む。似た実装（サービス/リポジトリ）を1つ「テンプレート」として特定する。
    - 例: 新サービスは `BanService` + `RedisBanRepository` + そのテストを雛形にする。
-   - DI は `src/index.ts` のみで配線。他ファイルで `new` による依存解決をしない（AGENTS.md）。
+   - DI は `src/composition.ts` のみで配線。他ファイルで `new` による依存解決をしない（AGENTS.md）。
 2. **理解を共有**: 見つけた構造・制約を短くまとめてユーザーに提示する（「私の理解」）。
 3. **Q&A で設計を確定**: `AskUserQuestion` で分岐を潰す。各設問の先頭に自分の推しを置く。
    - ユーザーが「まず確認したい」と返したら、質問を組み直してから再提示する。
@@ -59,7 +59,7 @@ description: Drive a GitHub issue from intake to a green, reviewed PR in this re
 ```bash
 npm run lint          # oxlint src/ tests/  — 警告/エラー ゼロ
 npm run compile:test  # tsc -p . --noEmit   — 型エラー ゼロ
-npm run build         # build:shared → clean → tsc → tsc-alias
+npm run build         # build:shared → clean → tsc
 npm run test:unit     # vitest（全ユニット）
 ```
 

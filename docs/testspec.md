@@ -11,13 +11,10 @@
 - 引用ツイート（リツイート with コメント）が含まれる場合、引用元の情報も表示されること
 
 ### メディア処理
-- 動画データが含まれる投稿URLの場合、設定されたMAX_FILE_SIZE以下は動画をダウンロードすること
-- 動画データが含まれる投稿URLの場合、設定されたMAX_FILE_SIZE超過はURLを投稿すること
-- 動画データをダウンロードした場合は、動画データをDiscordに投稿できること
+- 動画データが含まれる投稿URLの場合、動画のURLを返信に直接埋め込むこと（ダウンロードも添付もしない）
 
 ### スポイラー機能
-- ||で囲まれた投稿URLの場合は、ネタバレを見るかのボタンが投稿されること
-    - ネタバレを見るボタン押下をすると投稿データを取得し、押したユーザーにのみ見せること
+- ||で囲まれた投稿URLの場合は、返信の内容にDiscordのぼかしがかかること
 
 ### URL処理
 - 1つのメッセージに複数の投稿URLが含まれる場合、それぞれ個別に処理されること
@@ -42,10 +39,10 @@
     - https://x.com/owada_hitomi/status/1991425545578639663?t=P2h5qefUJNDrnMHKRWDeHQ&s=19
 
 ### メディアテスト用
-- 動画つき投稿URL（MAX_FILE_SIZE以下）
+- 動画つき投稿URL
     - https://x.com/bou128/status/1870044090072739960
 
-- 動画つき投稿URL（MAX_FILE_SIZE超過）
+- 大きい動画つき投稿URL
     - https://x.com/dolphin_HPG/status/1890325106888495363?t=mU3LKT3V2KRKsYkoPgIF2A&s=19
 
 ### 複数URL・重複テスト用
@@ -72,26 +69,22 @@
 tests/
 ├── unit/                      # ユニットテスト
 │   ├── core/
-│   │   ├── TweetProcessor.test.ts      # URL抽出、スポイラー判定、重複除去
-│   │   └── MediaHandler.test.ts        # ファイルサイズフィルタリング
+│   │   └── TweetProcessor.test.ts      # URL抽出、スポイラー判定、重複除去
 │   ├── adapters/
 │   │   ├── twitter/
 │   │   │   ├── VxTwitterAdapter.test.ts
 │   │   │   ├── FxTwitterAdapter.test.ts
 │   │   │   └── TwitterAdapter.test.ts  # フォールバック機能
 │   │   └── discord/
-│   │       ├── EmbedBuilder.test.ts    # Embed生成、引用ツイート表示
+│   │       ├── ComponentsV2Builder.test.ts  # 表示の生成、引用ツイート表示
 │   │       └── MessageHandler.test.ts  # メッセージ処理、Bot無視
-│   └── infrastructure/
-│       ├── HttpClient.test.ts          # ファイルサイズ取得
-│       ├── VideoDownloader.test.ts     # 動画DL
-│       └── FileManager.test.ts         # ファイル操作
+│   └── infrastructure/              # Redis の各 Repository、お知らせの受信、ヘルスチェック
 ├── integration/               # 統合テスト
 │   ├── twitter-api.test.ts   # 実際のTwitter API呼び出し（VxTwitter/FxTwitter）
 │   └── discord-bot.test.ts   # 実際のDiscord Bot動作
 │       # - メッセージ送信→返信確認
 │       # - メッセージ削除→自動削除確認
-│       # - スポイラーボタン動作確認
+│       # - スポイラーのぼかし確認
 └── fixtures/                  # テストデータ
     ├── mock-tweets.ts        # モックツイートデータ
     └── test-urls.ts          # テスト用URL定義

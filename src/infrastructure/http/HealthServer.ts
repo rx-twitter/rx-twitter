@@ -33,8 +33,6 @@ export interface HealthCheckResult {
  *   GET /readyz   - Readiness Probe（依存が全て READY なら200、それ以外は503）
  *   GET /health   - 詳細なヘルス情報（JSON）
  *
- * デフォルトポートは 9090。環境変数 HEALTH_PORT で上書き可能。
- *
  * 内部実装には Hono を使用しており、テスト時は `honoApp` から `app.request()` を
  * 直接呼び出すことでサーバー起動なしにリクエストを発行できる。
  */
@@ -43,8 +41,8 @@ export class HealthServer {
   private server: ServerType | undefined;
   private port: number;
 
-  constructor(deps: HealthCheckDependencies, port?: number, appVersion?: string) {
-    this.port = port ?? (Number(process.env.HEALTH_PORT) || 9090);
+  constructor(deps: HealthCheckDependencies, port: number, appVersion?: string) {
+    this.port = port;
     this.honoApp = this.buildApp(deps, appVersion ?? "unknown");
   }
 
