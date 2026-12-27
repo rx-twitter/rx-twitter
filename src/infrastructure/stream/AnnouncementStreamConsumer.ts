@@ -9,7 +9,7 @@ import {
   validateAnnouncement,
 } from "@rx-twitter/shared";
 
-import type { IAnnouncementRepository } from "#/core/models/Announcement.js";
+import type { DeadLetterInfo, IAnnouncementRepository } from "#/core/models/Announcement.js";
 import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
@@ -18,15 +18,6 @@ export type AnnouncementHandler = (announcement: Announcement) => Promise<void>;
 
 /** dead-letter 発生時に呼ばれる通知コールバック（オーナー通知など） */
 export type DeadLetterNotifier = (info: DeadLetterInfo) => Promise<void>;
-
-/** dead-letter 情報 */
-export interface DeadLetterInfo {
-  streamEntryId: string;
-  reason: string;
-  payload: string;
-  attempts?: number;
-  announcement?: Announcement;
-}
 
 /** エントリ処理の判定結果 */
 export type EntryDecision = "ack" | "retry";

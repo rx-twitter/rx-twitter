@@ -24,12 +24,12 @@ import { BanService } from "#/core/services/BanService.js";
 import { ChannelConfigService } from "#/core/services/ChannelConfigService.js";
 import { MediaHandler } from "#/core/services/MediaHandler.js";
 import { TweetProcessor } from "#/core/services/TweetProcessor.js";
-import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 import { resolveAttachmentLimit } from "./attachmentLimit.js";
 import { ComponentsV2Builder } from "./ComponentsV2Builder.js";
 import { DiscordEmbedBuilder } from "./EmbedBuilder.js";
+import type { GuildHandler } from "./GuildHandler.js";
 
 /**
  * スポイラー展開ボタンの待ち受け時間
@@ -58,10 +58,6 @@ export interface IVideoDownloader {
  * ツイートURLを含むメッセージを処理してEmbedを返信
  */
 export class MessageHandler {
-  // P1: メッセージ受信時の低頻度 channels リフレッシュ用
-  private readonly lastChannelCheck: Map<string, number> = new Map();
-  private readonly CHANNEL_CHECK_INTERVAL = 5 * 60 * 1000; // 5分
-
   constructor(
     private readonly processor: TweetProcessor,
     private readonly twitterAdapter: ITwitterAdapter,
@@ -77,7 +73,7 @@ export class MessageHandler {
     private readonly articlePostService?: ArticlePostService,
     /** 運用側が設定した添付上限のキャップ。未指定なら guild のブーストレベルのみで決まる */
     private readonly mediaSizeCap?: number,
-    private readonly redis?: AppRedisClient
+    private readonly guildHandler?: GuildHandler
   ) {}
 
   /**
@@ -115,9 +111,7 @@ export class MessageHandler {
 
       // P1: メッセージ受信時の低頻度 channels リフレッシュ
       if (message.guild) {
-        this.maybeRefreshChannels(message.guild).catch((err) => {
-          logger.error(`[MessageHandler] Failed to refresh channels for guild ${message.guildId}:`, err);
-        });
+        void this.guildHandler?.refreshIfRequested(message.guild);
       }
     }
 
@@ -633,58 +627,5 @@ export class MessageHandler {
       return sentMessage.id;
     }
     return null;
-  }
-
-  /**
-   * P1: メッセージ受信時の低頻度 channels リフレッシュ
-   * 最後のチェックから5分以上経過している場合のみ実行
-   */
-  private async maybeRefreshChannels(guild: Message["guild"]): Promise<void> {
-    if (!guild) return;
-
-    const lastCheck = this.lastChannelCheck.get(guild.id) ?? 0;
-    if (Date.now() - lastCheck < this.CHANNEL_CHECK_INTERVAL) {
-      return;
-    }
-
-    this.lastChannelCheck.set(guild.id, Date.now());
-    await this.checkAndRefreshChannels(guild);
-  }
-
-  /**
-   * P1: channels の再取得チェックと実行
-   * Redis の refresh リクエストキーを確認し、必要に応じて更新
-   */
-  private async checkAndRefreshChannels(guild: Message["guild"]): Promise<void> {
-    const redis = this.redis;
-    if (!guild || !redis) return;
-
-    try {
-      // refresh リクエストキーの確認
-      const shouldRefresh = await redis.get(`app:guild:${guild.id}:channels:refresh`);
-
-      if (shouldRefresh) {
-        // チャンネル情報を再取得
-        const channels = await guild.channels.fetch();
-        const textChannels = channels
-          .filter((ch) => ch?.type === ChannelType.GuildText)
-          .map((ch) => ({
-            id: ch!.id,
-            name: ch!.name,
-          }));
-
-        // Redis に保存
-        await redis.setEx(`app:guild:${guild.id}:channels`, 60 * 60, JSON.stringify(textChannels));
-
-        // refresh リクエストキーを削除
-        await redis.del(`app:guild:${guild.id}:channels:refresh`);
-
-        logger.info(
-          `[MessageHandler] Refreshed channels for guild ${guild.id} by request (${textChannels.length} channels)`
-        );
-      }
-    } catch (err) {
-      logger.error(`[MessageHandler] Failed to check/refresh channels for guild ${guild.id}:`, err);
-    }
   }
 }

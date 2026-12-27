@@ -1,10 +1,15 @@
+import { DASHBOARD_VERSION_KEY } from "@rx-twitter/shared";
 import type { Client } from "discord.js";
 
+import { AnnouncementDelivery } from "#/adapters/discord/AnnouncementDelivery.js";
 import { ComponentsV2Builder } from "#/adapters/discord/ComponentsV2Builder.js";
 import { DiscordAnnouncementSender } from "#/adapters/discord/DiscordAnnouncementSender.js";
 import { DiscordEmbedBuilder } from "#/adapters/discord/EmbedBuilder.js";
+import { GuildHandler } from "#/adapters/discord/GuildHandler.js";
+import { MessageDeleteHandler } from "#/adapters/discord/MessageDeleteHandler.js";
 import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
 import { OwnerCommandHandler } from "#/adapters/discord/OwnerCommandHandler.js";
+import { PresenceUpdater } from "#/adapters/discord/PresenceUpdater.js";
 import { TranslationInteractionHandler } from "#/adapters/discord/TranslationInteractionHandler.js";
 import { FxTwitterAdapter } from "#/adapters/twitter/FxTwitterAdapter.js";
 import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
@@ -21,16 +26,20 @@ import { RedisArticlePostRepository } from "#/infrastructure/db/RedisArticlePost
 import { RedisBanRepository } from "#/infrastructure/db/RedisBanRepository.js";
 import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelConfigRepository.js";
 import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+import { RedisGuildRepository } from "#/infrastructure/db/RedisGuildRepository.js";
 import { RedisReplyLogger } from "#/infrastructure/db/RedisReplyLogger.js";
 import { FileManager } from "#/infrastructure/filesystem/FileManager.js";
 import { HttpClient } from "#/infrastructure/http/HttpClient.js";
 import { VideoDownloader } from "#/infrastructure/http/VideoDownloader.js";
+import { AnnouncementStreamConsumer } from "#/infrastructure/stream/AnnouncementStreamConsumer.js";
 import { VxTwitterApi } from "#/vxtwitter/api.js";
 
 /** 起動処理やテストが用意して渡すもの */
 export interface AppDependencies {
   redis: AppRedisClient;
   client: Client;
+  /** Bot の版。ステータスに表示する */
+  version: string;
   ownerUserId: string;
   fallbackPolicies: FallbackPolicies;
   replyLogTtlSeconds: number;
@@ -72,6 +81,15 @@ export const createApp = (deps: AppDependencies) => {
   const articlePostService = new ArticlePostService(new RedisArticlePostRepository(redis));
   const announcementService = new AnnouncementService(new DiscordAnnouncementSender(client), announcementRepository);
 
+  const announcementDelivery = new AnnouncementDelivery(
+    client,
+    banService,
+    channelConfigService,
+    announcementService,
+    ownerUserId
+  );
+  const guildHandler = new GuildHandler(new RedisGuildRepository(redis), banService, channelConfigRepository);
+
   const { twitterAdapter, translationAdapter } = createTwitterAdapters();
 
   const messageHandler = new MessageHandler(
@@ -88,18 +106,22 @@ export const createApp = (deps: AppDependencies) => {
     banService,
     articlePostService,
     deps.mediaSizeCap,
-    redis
+    guildHandler
   );
 
   return {
+    announcementConsumer: new AnnouncementStreamConsumer(
+      redis,
+      (announcement) => announcementDelivery.deliver(announcement),
+      announcementRepository,
+      { onDeadLetter: (info) => announcementDelivery.notifyDeadLetter(info) }
+    ),
+    channelConfigRepository,
+    guildHandler,
+    messageDeleteHandler: new MessageDeleteHandler(client, replyLogger),
     messageHandler,
     ownerCommandHandler: new OwnerCommandHandler(ownerUserId, banService, client, channelConfigService),
+    presence: new PresenceUpdater(client, deps.version, () => redis.get(DASHBOARD_VERSION_KEY)),
     translationInteractionHandler: new TranslationInteractionHandler(translationAdapter),
-    announcementRepository,
-    announcementService,
-    banService,
-    channelConfigRepository,
-    channelConfigService,
-    replyLogger,
   };
 };
