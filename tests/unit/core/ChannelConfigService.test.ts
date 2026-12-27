@@ -163,28 +163,6 @@ describe("ChannelConfigService", () => {
       expect(await service.isChannelAllowed("guild-1", "channel-1")).toBe(false);
     });
   });
-
-  describe("performHealthCheck", () => {
-    it("リポジトリが performHealthCheck をサポートする場合その結果を返す", async () => {
-      const repo = { ...createMockRepo(), performHealthCheck: vi.fn().mockResolvedValue(true) };
-      const service = new ChannelConfigService(repo, ALLOW_ALL);
-
-      expect(await service.performHealthCheck()).toBe(true);
-    });
-
-    it("performHealthCheck が false を返す場合 false を返す", async () => {
-      const repo = { ...createMockRepo(), performHealthCheck: vi.fn().mockResolvedValue(false) };
-      const service = new ChannelConfigService(repo, ALLOW_ALL);
-
-      expect(await service.performHealthCheck()).toBe(false);
-    });
-
-    it("リポジトリが performHealthCheck をサポートしない場合 true を返す", async () => {
-      const service = new ChannelConfigService(mockRepo, ALLOW_ALL);
-
-      expect(await service.performHealthCheck()).toBe(true);
-    });
-  });
   describe("getEmbedVersion", () => {
     const service = () => new ChannelConfigService(mockRepo, ALLOW_ALL);
 

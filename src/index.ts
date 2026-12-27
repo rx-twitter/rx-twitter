@@ -133,7 +133,7 @@ client.on("clientReady", async () => {
   logger.info(`Logged in as ${client.user.tag}`);
 
   // P0: 起動時ヘルスチェック
-  const isHealthy = await channelConfigService.performHealthCheck();
+  const isHealthy = await channelConfigRepository.performHealthCheck();
   if (!isHealthy) {
     logger.error("[Bot] Channel config health check failed!");
     // 劣化モードで続行（完全停止はしない）
@@ -334,6 +334,7 @@ client.on("guildDelete", async (guild) => {
 // === Login ===
 (async () => {
   await connectRedis(redis);
+  await channelConfigRepository.start();
 
   // ヘルスチェックサーバー起動（Redis 接続後に起動）
   const healthDeps: HealthCheckDependencies = {
@@ -383,7 +384,7 @@ async function shutdown(): Promise<void> {
     await announcementConsumer.shutdown();
 
     // Channel Config Service のシャットダウン
-    await channelConfigService.shutdown();
+    await channelConfigRepository.shutdown();
 
     // Redis 接続のクローズ
     await redis.quit();

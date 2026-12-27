@@ -13,7 +13,7 @@ export type FallbackPolicy = "allow" | "deny";
  * 判定不能時に適用する方針
  *
  * 環境変数の解釈は Core の責務ではないため、src/config/fallbackPolicy.ts で
- * 解決したものを src/index.ts から注入する。
+ * 解決したものを src/composition.ts で注入する。
  */
 export interface FallbackPolicies {
   /** Redis 障害時（ConfigResult.kind === "error"） */
@@ -39,7 +39,7 @@ export type EmbedVersionStatus =
  */
 export class ChannelConfigService {
   constructor(
-    private readonly repository: IChannelConfigRepository,
+    private readonly repository: Pick<IChannelConfigRepository, "getConfig">,
     private readonly policies: FallbackPolicies
   ) {}
 
@@ -93,27 +93,6 @@ export class ChannelConfigService {
 
       // フォールバック設定を適用
       return this.policies.redisDown === "allow";
-    }
-  }
-
-  /**
-   * ヘルスチェック（起動時検証用）
-   */
-  async performHealthCheck(): Promise<boolean> {
-    if ("performHealthCheck" in this.repository && typeof this.repository.performHealthCheck === "function") {
-      return await this.repository.performHealthCheck();
-    }
-
-    logger.warn("[ChannelConfig] Repository does not support health check");
-    return true; // サポートしていない場合は通過
-  }
-
-  /**
-   * Graceful shutdown
-   */
-  async shutdown(): Promise<void> {
-    if ("shutdown" in this.repository && typeof this.repository.shutdown === "function") {
-      await this.repository.shutdown();
     }
   }
 

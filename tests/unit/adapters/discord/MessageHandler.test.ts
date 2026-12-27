@@ -192,7 +192,6 @@ describe("MessageHandler", () => {
     it("channelConfigService が不許可を返す場合 URL を処理しない", async () => {
       const channelConfigService = {
         isChannelAllowed: vi.fn().mockResolvedValue(false),
-        performHealthCheck: vi.fn(),
       } as unknown as ChannelConfigService;
 
       const handlerWithConfig = new MessageHandler(
@@ -224,7 +223,6 @@ describe("MessageHandler", () => {
       const channelConfigService = {
         isChannelAllowed: vi.fn().mockResolvedValue(true),
         getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
-        performHealthCheck: vi.fn(),
       } as unknown as ChannelConfigService;
 
       const handlerWithConfig = new MessageHandler(
@@ -254,7 +252,6 @@ describe("MessageHandler", () => {
       const channelConfigService = {
         isChannelAllowed: vi.fn().mockResolvedValue(false),
         getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
-        performHealthCheck: vi.fn(),
       } as unknown as ChannelConfigService;
 
       const handlerWithConfig = new MessageHandler(
