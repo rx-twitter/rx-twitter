@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VxTwitterAdapter } from "#/adapters/twitter/VxTwitterAdapter.js";
+import { VxTwitterApi } from "#/vxtwitter/api.js";
 import { isSameLanguage, toVxTranslationLang } from "#/adapters/twitter/vxTranslationLang.js";
 import { TEST_URLS } from "../fixtures/test-urls.js";
 
@@ -20,7 +21,7 @@ import { TEST_URLS } from "../fixtures/test-urls.js";
 const RUN = process.env.RUN_LIVE_API_TESTS === "1";
 
 describe.skipIf(!RUN)("VxTwitter 翻訳の実 API", () => {
-  const adapter = new VxTwitterAdapter();
+  const adapter = new VxTwitterAdapter(new VxTwitterApi());
   const TIMEOUT = process.env.CI === "true" ? 30000 : 15000;
 
   it.each(["en-US", "ko", "zh-TW", "pt-BR", "no"])(

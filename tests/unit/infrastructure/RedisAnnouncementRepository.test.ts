@@ -2,30 +2,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ANNOUNCEMENT_DLQ_STREAM_KEY } from "@rx-twitter/shared";
 
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    sAdd: vi.fn(),
-    sIsMember: vi.fn(),
-    expire: vi.fn(),
-    incr: vi.fn(),
-    del: vi.fn(),
-    xAdd: vi.fn(),
-  },
-}));
-
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
 import { RedisAnnouncementRepository } from "#/infrastructure/db/RedisAnnouncementRepository.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  sAdd: vi.fn(),
+  sIsMember: vi.fn(),
+  expire: vi.fn(),
+  incr: vi.fn(),
+  del: vi.fn(),
+  xAdd: vi.fn(),
+} as unknown as AppRedisClient;
 
 describe("RedisAnnouncementRepository", () => {
   let repo: RedisAnnouncementRepository;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    repo = new RedisAnnouncementRepository();
+    repo = new RedisAnnouncementRepository(redis);
   });
 
   describe("isDelivered", () => {
@@ -97,6 +95,18 @@ describe("RedisAnnouncementRepository", () => {
           payload: "{ broken",
           attempts: "2",
         })
+      );
+    });
+
+    it("記録日時には注入した時計の時刻を使う", async () => {
+      const fixed = new RedisAnnouncementRepository(redis, () => new Date("2026-12-27T00:00:00.000Z"));
+
+      await fixed.recordDeadLetter({ streamEntryId: "42-0", reason: "poison", payload: "x" });
+
+      expect(redis.xAdd).toHaveBeenCalledWith(
+        ANNOUNCEMENT_DLQ_STREAM_KEY,
+        "*",
+        expect.objectContaining({ deadLetteredAt: "2026-12-27T00:00:00.000Z" })
       );
     });
 

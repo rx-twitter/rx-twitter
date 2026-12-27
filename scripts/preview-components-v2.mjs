@@ -22,7 +22,7 @@ import { Client, GatewayIntentBits, MessageFlags } from "discord.js";
 
 import { ComponentsV2Builder } from "../dist/adapters/discord/ComponentsV2Builder.js";
 import { DiscordEmbedBuilder } from "../dist/adapters/discord/EmbedBuilder.js";
-import { TwitterAdapter } from "../dist/adapters/twitter/TwitterAdapter.js";
+import { createTwitterAdapters } from "../dist/composition.js";
 
 const token = process.env.DISCORD_TOKEN;
 const channelId = process.env.CHANNEL_ID;
@@ -108,7 +108,7 @@ const resolveTargets = async () => {
   const tweetUrl = process.env.TWEET_URL;
 
   if (tweetUrl) {
-    const tweet = await TwitterAdapter.createDefault().fetchTweet(tweetUrl);
+    const tweet = await createTwitterAdapters().twitterAdapter.fetchTweet(tweetUrl);
     if (!tweet) {
       throw new Error(`ツイートを取得できませんでした: ${tweetUrl}`);
     }

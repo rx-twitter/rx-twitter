@@ -73,6 +73,15 @@ describe("BanService", () => {
     });
   });
 
+  it("BAN 日時には注入した時計の時刻を使う", async () => {
+    vi.mocked(mockRepo.isBanned).mockResolvedValue(false);
+    const fixed = new BanService(mockRepo, () => new Date("2026-12-27T00:00:00.000Z"));
+
+    await fixed.ban("user-1", "user", "test", "owner-1");
+
+    expect(mockRepo.addBan).toHaveBeenCalledWith(expect.objectContaining({ bannedAt: "2026-12-27T00:00:00.000Z" }));
+  });
+
   describe("banUser", () => {
     it("ユーザー BAN に成功する", async () => {
       vi.mocked(mockRepo.isBanned).mockResolvedValue(false);

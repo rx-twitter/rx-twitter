@@ -10,7 +10,7 @@ import {
 } from "@rx-twitter/shared";
 
 import type { IAnnouncementRepository } from "#/core/models/Announcement.js";
-import { redis } from "#/db/init.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 /** お知らせ受信時に呼ばれるハンドラ。throw した場合は再配信対象となる */
@@ -70,7 +70,7 @@ const MAX_CONSECUTIVE_ERRORS = 5;
  * 前提: Bot は単一インスタンスで動作する（ADR 0003）。
  */
 export class AnnouncementStreamConsumer {
-  private client: typeof redis | null = null;
+  private client: AppRedisClient | null = null;
   private running = false;
   private consecutiveErrors = 0;
   private readonly consumerName: string;
@@ -79,6 +79,7 @@ export class AnnouncementStreamConsumer {
   private readonly onDeadLetter?: DeadLetterNotifier;
 
   constructor(
+    private readonly redis: AppRedisClient,
     private readonly handler: AnnouncementHandler,
     private readonly repository: IAnnouncementRepository,
     options: AnnouncementStreamConsumerOptions = {}
@@ -105,7 +106,7 @@ export class AnnouncementStreamConsumer {
    * 購読を開始する（consumer group を用意し、消費ループを起動する）
    */
   async start(): Promise<void> {
-    this.client = redis.duplicate();
+    this.client = this.redis.duplicate();
     this.client.on("error", (err) => {
       logger.error("[AnnouncementStream] Client error:", err);
     });

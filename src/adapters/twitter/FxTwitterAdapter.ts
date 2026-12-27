@@ -1,6 +1,6 @@
 import { BaseTwitterAdapter, ITwitterAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
 import type { Tweet, TweetArticle, TweetMedia } from "#/core/models/Tweet.js";
-import { FxTwitterApi } from "#/fxtwitter/api.js";
+import type { FxTwitterApi } from "#/fxtwitter/api.js";
 import type { SocialThreadOutput, APITwitterStatus } from "#/fxtwitter/generated/model/index.js";
 import logger from "#/utils/logger.js";
 
@@ -8,12 +8,10 @@ import logger from "#/utils/logger.js";
  * FxTwitter API アダプター
  */
 export class FxTwitterAdapter extends BaseTwitterAdapter implements ITwitterAdapter {
-  private readonly api: FxTwitterApi;
   private readonly URL_REGEX = /\/(x|twitter)/;
 
-  constructor(api?: FxTwitterApi) {
+  constructor(private readonly api: FxTwitterApi) {
     super();
-    this.api = api || new FxTwitterApi();
   }
 
   protected transformUrl(url: string): string {

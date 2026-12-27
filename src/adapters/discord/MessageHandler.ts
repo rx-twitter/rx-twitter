@@ -17,13 +17,14 @@ import {
 } from "discord.js";
 
 import { ITwitterAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import type { IReplyLogger } from "#/core/models/ReplyLog.js";
 import { Tweet } from "#/core/models/Tweet.js";
 import { ArticlePostService } from "#/core/services/ArticlePostService.js";
 import { BanService } from "#/core/services/BanService.js";
 import { ChannelConfigService } from "#/core/services/ChannelConfigService.js";
 import { MediaHandler } from "#/core/services/MediaHandler.js";
 import { TweetProcessor } from "#/core/services/TweetProcessor.js";
-import { IReplyLogger } from "#/db/replyLogger.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 import { resolveAttachmentLimit } from "./attachmentLimit.js";
@@ -75,7 +76,8 @@ export class MessageHandler {
     private readonly banService?: BanService,
     private readonly articlePostService?: ArticlePostService,
     /** 運用側が設定した添付上限のキャップ。未指定なら guild のブーストレベルのみで決まる */
-    private readonly mediaSizeCap?: number
+    private readonly mediaSizeCap?: number,
+    private readonly redis?: AppRedisClient
   ) {}
 
   /**
@@ -654,11 +656,10 @@ export class MessageHandler {
    * Redis の refresh リクエストキーを確認し、必要に応じて更新
    */
   private async checkAndRefreshChannels(guild: Message["guild"]): Promise<void> {
-    if (!guild) return;
+    const redis = this.redis;
+    if (!guild || !redis) return;
 
     try {
-      const redis = (await import("#/db/init.js")).redis;
-
       // refresh リクエストキーの確認
       const shouldRefresh = await redis.get(`app:guild:${guild.id}:channels:refresh`);
 

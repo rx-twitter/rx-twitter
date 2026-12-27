@@ -3,8 +3,6 @@ import logger from "#/utils/logger.js";
 import { VxTwitterServerError } from "#/vxtwitter/api.js";
 
 import { ITwitterAdapter } from "./BaseTwitterAdapter.js";
-import { FxTwitterAdapter } from "./FxTwitterAdapter.js";
-import { VxTwitterAdapter } from "./VxTwitterAdapter.js";
 
 /**
  * 複数のTwitterアダプターを統合し、フォールバック機能を提供
@@ -43,14 +41,5 @@ export class TwitterAdapter implements ITwitterAdapter {
       // その他のエラーは再スロー
       throw error;
     }
-  }
-
-  /**
-   * デフォルトのインスタンスを作成（VxTwitterが優先、FxTwitterがフォールバック）
-   */
-  static createDefault(): TwitterAdapter {
-    const vxAdapter = new VxTwitterAdapter();
-    const fxAdapter = new FxTwitterAdapter();
-    return new TwitterAdapter(vxAdapter, fxAdapter);
   }
 }

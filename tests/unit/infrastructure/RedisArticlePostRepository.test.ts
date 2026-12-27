@@ -1,19 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    get: vi.fn(),
-    set: vi.fn(),
-  },
-}));
-
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
 import { RedisArticlePostRepository } from "#/infrastructure/db/RedisArticlePostRepository.js";
 import logger from "#/utils/logger.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  get: vi.fn(),
+  set: vi.fn(),
+} as unknown as AppRedisClient;
 
 describe("RedisArticlePostRepository", () => {
   const articleId = "2079240895006904322";
@@ -22,7 +20,7 @@ describe("RedisArticlePostRepository", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    repository = new RedisArticlePostRepository();
+    repository = new RedisArticlePostRepository(redis);
   });
 
   it("記事IDに対応する共有元ポストURLを90日間保存する", async () => {

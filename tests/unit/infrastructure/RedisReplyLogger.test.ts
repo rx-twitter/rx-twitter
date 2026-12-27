@@ -1,29 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ReplyInfo } from "#/db/replyLogger.js";
-
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    set: vi.fn(),
-    get: vi.fn(),
-    del: vi.fn(),
-  },
-}));
+import type { ReplyInfo } from "#/core/models/ReplyLog.js";
 
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
 // モック後にインポート
-import { redis } from "#/db/init.js";
 import { RedisReplyLogger } from "#/infrastructure/db/RedisReplyLogger.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  set: vi.fn(),
+  get: vi.fn(),
+  del: vi.fn(),
+} as unknown as AppRedisClient;
 
 describe("RedisReplyLogger", () => {
   let logger: RedisReplyLogger;
   const TTL = 86400; // 1日（デフォルト）
 
   beforeEach(() => {
-    logger = new RedisReplyLogger();
+    logger = new RedisReplyLogger(redis, TTL);
     vi.clearAllMocks();
   });
 
@@ -41,7 +39,7 @@ describe("RedisReplyLogger", () => {
     });
 
     it("カスタム TTL を使用する", async () => {
-      const customLogger = new RedisReplyLogger(3600);
+      const customLogger = new RedisReplyLogger(redis, 3600);
       const info: ReplyInfo = { replyIds: ["reply-1"], channelId: "channel-1" };
 
       await customLogger.logReply("msg-1", info);

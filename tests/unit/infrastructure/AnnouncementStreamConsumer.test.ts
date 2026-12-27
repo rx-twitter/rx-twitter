@@ -8,23 +8,21 @@ import {
   type Announcement,
 } from "@rx-twitter/shared";
 
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    duplicate: vi.fn(() => ({ on: vi.fn(), connect: vi.fn(), isOpen: true })),
-  },
-}));
-
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
 import type { IAnnouncementRepository } from "#/core/models/Announcement.js";
 import {
   AnnouncementStreamConsumer,
   type AnnouncementHandler,
   type DeadLetterNotifier,
 } from "#/infrastructure/stream/AnnouncementStreamConsumer.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  duplicate: vi.fn(() => ({ on: vi.fn(), connect: vi.fn(), isOpen: true })),
+} as unknown as AppRedisClient;
 
 const validAnnouncement: Announcement = {
   id: "ann-1",
@@ -68,7 +66,7 @@ describe("AnnouncementStreamConsumer.processEntry", () => {
       clearAttempts: vi.fn().mockResolvedValue(undefined),
       recordDeadLetter: vi.fn().mockResolvedValue(undefined),
     };
-    consumer = new AnnouncementStreamConsumer(handler, repository as unknown as IAnnouncementRepository, {
+    consumer = new AnnouncementStreamConsumer(redis, handler, repository as unknown as IAnnouncementRepository, {
       consumerName: "test-consumer",
       onDeadLetter,
     });
@@ -201,7 +199,7 @@ describe("AnnouncementStreamConsumer internals", () => {
       xDel: vi.fn().mockResolvedValue(1),
       isOpen: true,
     };
-    consumer = new AnnouncementStreamConsumer(handler, repository as unknown as IAnnouncementRepository, {
+    consumer = new AnnouncementStreamConsumer(redis, handler, repository as unknown as IAnnouncementRepository, {
       consumerName: "internal-consumer",
     });
     // モッククライアントを注入（start() を経由せず内部メソッドを直接検証する）
@@ -311,7 +309,7 @@ describe("AnnouncementStreamConsumer internals", () => {
       };
       (redis.duplicate as ReturnType<typeof vi.fn>).mockReturnValue(rich);
 
-      const c = new AnnouncementStreamConsumer(handler, repository as unknown as IAnnouncementRepository, {
+      const c = new AnnouncementStreamConsumer(redis, handler, repository as unknown as IAnnouncementRepository, {
         consumerName: "lifecycle",
         blockMs: 5,
         reclaimMinIdleMs: 5,
@@ -348,7 +346,7 @@ describe("AnnouncementStreamConsumer internals", () => {
       };
       (redis.duplicate as ReturnType<typeof vi.fn>).mockReturnValue(rich);
 
-      const c = new AnnouncementStreamConsumer(handler, repository as unknown as IAnnouncementRepository, {
+      const c = new AnnouncementStreamConsumer(redis, handler, repository as unknown as IAnnouncementRepository, {
         consumerName: "nogroup",
         blockMs: 5,
         reclaimMinIdleMs: 5,

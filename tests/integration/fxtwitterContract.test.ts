@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FxTwitterAdapter } from "#/adapters/twitter/FxTwitterAdapter.js";
+import { FxTwitterApi } from "#/fxtwitter/api.js";
 import { SocialThread } from "#/fxtwitter/generated/model/index.js";
 
 import { TEST_URLS } from "../fixtures/test-urls.js";
@@ -59,7 +60,7 @@ describe.skipIf(!RUN)("FxTwitter 実 API との契約", () => {
   it.each(CASES)(
     "%s を FxTwitterAdapter が Tweet に変換できる",
     async (_name, url) => {
-      const tweet = await new FxTwitterAdapter().fetchTweet(url);
+      const tweet = await new FxTwitterAdapter(new FxTwitterApi()).fetchTweet(url);
 
       expect(tweet).toBeDefined();
       expect(tweet?.text).toBeTruthy();

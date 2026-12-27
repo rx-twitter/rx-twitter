@@ -8,23 +8,11 @@ vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { ComponentsV2Builder } from "#/adapters/discord/ComponentsV2Builder.js";
-import { DiscordEmbedBuilder } from "#/adapters/discord/EmbedBuilder.js";
-import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
-import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
-import { ArticlePostService } from "#/core/services/ArticlePostService.js";
-import { BanService } from "#/core/services/BanService.js";
-import { ChannelConfigService, type FallbackPolicies } from "#/core/services/ChannelConfigService.js";
-import { MediaHandler } from "#/core/services/MediaHandler.js";
-import { TweetProcessor } from "#/core/services/TweetProcessor.js";
-import { redis } from "#/db/init.js";
-import { RedisArticlePostRepository } from "#/infrastructure/db/RedisArticlePostRepository.js";
-import { RedisBanRepository } from "#/infrastructure/db/RedisBanRepository.js";
-import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelConfigRepository.js";
-import { RedisReplyLogger } from "#/infrastructure/db/RedisReplyLogger.js";
-import { FileManager } from "#/infrastructure/filesystem/FileManager.js";
-import { HttpClient } from "#/infrastructure/http/HttpClient.js";
-import { VideoDownloader } from "#/infrastructure/http/VideoDownloader.js";
+import type { MessageHandler } from "#/adapters/discord/MessageHandler.js";
+import { createApp } from "#/composition.js";
+import type { FallbackPolicies } from "#/core/services/ChannelConfigService.js";
+import type { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelConfigRepository.js";
+import { createRedisClient } from "#/infrastructure/db/redisClient.js";
 
 import { createFakeClient, createFakeMessage } from "./discordFake.js";
 import { stubTwitterApi, vxStatus } from "./twitterApiStub.js";
@@ -42,14 +30,15 @@ import { stubTwitterApi, vxStatus } from "./twitterApiStub.js";
  *         DiscordEmbedBuilder / ChannelConfigService / Redis
  *   偽物: Discord（Message・Client）と fetch（外部 Twitter API）
  *
- * 依存グラフは src/index.ts と同じ順で組む。index.ts は読み込み時点で Discord へ
- * ログインするため import できず、配線はテスト側で再現している。したがって
- * index.ts 側の配線ミスはこのテストでは捕まらない（ADR 0007 参照）。
+ * 依存グラフは本番と同じ createApp（src/composition.ts）で組む。そのため配線の
+ * 誤りもこのテストで捕まる（ADR 0007 / 0011）。
  *
  * 実行には Redis が必要なため、RUN_REDIS_INTEGRATION=1 のときだけ実行する。
  *   RUN_REDIS_INTEGRATION=1 REDIS_URL=redis://127.0.0.1:6390 npm run test:e2e
  */
 const RUN = process.env.RUN_REDIS_INTEGRATION === "1";
+
+const redis = createRedisClient(process.env.REDIS_URL || "redis://localhost:6379");
 
 /** fixture・vx スタブと揃えた、テストで送信するツイート URL */
 const TWEET_URL = "https://x.com/test_user/status/1870044090072739960";
@@ -91,40 +80,16 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
   beforeEach(async () => {
     testGuildId = generateTestGuildId();
 
-    // --- src/index.ts と同じ順で組む ---
-    // Infrastructure 層
-    const httpClient = new HttpClient();
-    const fileManager = new FileManager();
-    const videoDownloader = new VideoDownloader();
-    const replyLogger = new RedisReplyLogger();
-
-    // Core 層
-    const tweetProcessor = new TweetProcessor();
-    const articlePostService = new ArticlePostService(new RedisArticlePostRepository());
-    const mediaHandler = new MediaHandler(httpClient);
-    channelConfigRepository = new RedisChannelConfigRepository();
-    const channelConfigService = new ChannelConfigService(channelConfigRepository, policies);
-    const banService = new BanService(new RedisBanRepository());
-
-    // Adapter 層
-    const twitterAdapter = TwitterAdapter.createDefault();
-    const embedBuilder = new DiscordEmbedBuilder();
-    const componentsV2Builder = new ComponentsV2Builder();
-
-    handler = new MessageHandler(
-      tweetProcessor,
-      twitterAdapter,
-      embedBuilder,
-      componentsV2Builder,
-      mediaHandler,
-      fileManager,
-      videoDownloader,
-      replyLogger,
-      path.join("/tmp", "twitterrx-e2e"),
-      channelConfigService,
-      banService,
-      articlePostService
-    );
+    const app = createApp({
+      redis,
+      client,
+      ownerUserId: "owner-id",
+      fallbackPolicies: policies,
+      replyLogTtlSeconds: 86400,
+      tmpDir: path.join("/tmp", "twitterrx-e2e"),
+    });
+    handler = app.messageHandler;
+    channelConfigRepository = app.channelConfigRepository;
 
     // Repository の Pub/Sub 購読が張られるまで待つ（未完了で shutdown するとタイマーが残る）
     await vi.waitFor(async () => {
