@@ -12,7 +12,8 @@
            ▼                        ▲
 ┌──────────────────────────────────────────────┐
 │              Bot (Node.js)                    │
-│  index.ts ── DI で全レイヤーを組み立て         │
+│  index.ts ── 起動・終了とイベントの登録        │
+│  composition.ts ── 全レイヤーを組み立て        │
 │                                               │
 │  ┌─────────┐  ┌──────────┐  ┌──────────────┐ │
 │  │ Core 層  │←│Adapter 層│←│Infrastructure│ │
@@ -40,47 +41,61 @@
 
 ```
 src/
-├── index.ts                          # エントリーポイント（DI）
+├── index.ts                          # エントリーポイント（イベントの登録、起動と終了）
+├── composition.ts                    # Composition Root（依存の組み立て）
 ├── config/
-│   └── config.ts                     # アプリケーション設定（config.yml 読み込み）
+│   ├── config.ts                     # config.yml の読み込み
+│   ├── env.ts                        # 環境変数の読み込みと既定値
+│   └── fallbackPolicy.ts             # フォールバック方針の解釈
 ├── core/                             # コア層（ビジネスロジック）
-│   ├── models/
-│   │   └── Tweet.ts                 # ツイートの統一モデル
+│   ├── models/                      # Tweet、お知らせ、BAN、ギルド、返信ログの型
 │   └── services/
 │       ├── TweetProcessor.ts        # URL 抽出・スポイラー判定
 │       ├── MediaHandler.ts          # メディア分類・フィルタリング
-│       └── ChannelConfigService.ts  # チャンネル許可判定・フォールバック
+│       ├── ChannelConfigService.ts  # チャンネル許可判定・フォールバック
+│       ├── ArticlePostService.ts    # 記事と共有元ポストの対応
+│       ├── BanService.ts            # ユーザーとギルドの BAN
+│       └── AnnouncementService.ts   # お知らせの配信
 ├── adapters/                         # アダプター層
 │   ├── discord/
-│   │   ├── MessageHandler.ts        # メッセージ受信・返信処理
-│   │   └── EmbedBuilder.ts          # Discord Embed 生成
+│   │   ├── MessageHandler.ts        # メッセージの受付と進行
+│   │   ├── TweetReplySender.ts      # 返信の送信と記録
+│   │   ├── SpoilerReply.ts          # v1 のスポイラーのボタン
+│   │   ├── VideoAttachments.ts      # v1 で添付する動画の準備と後始末
+│   │   ├── ComponentsV2Builder.ts   # v2 の表示の組み立て
+│   │   ├── EmbedBuilder.ts          # v1 の Embed の組み立て
+│   │   ├── TranslationInteractionHandler.ts  # 翻訳ボタンと言語メニュー
+│   │   ├── MessageDeleteHandler.ts  # 元メッセージの削除に合わせた返信の削除
+│   │   ├── GuildHandler.ts          # 参加・退出とチャンネル一覧の更新
+│   │   ├── OwnerCommandHandler.ts   # オーナーの管理コマンド
+│   │   ├── AnnouncementDelivery.ts  # お知らせの配信先の決定と結果の通知
+│   │   ├── DiscordAnnouncementSender.ts      # お知らせの送信
+│   │   └── PresenceUpdater.ts       # ステータス表示
 │   └── twitter/
-│       ├── BaseTwitterAdapter.ts    # 共通基底クラス
-│       ├── VxTwitterAdapter.ts      # vxTwitter API 対応
-│       ├── FxTwitterAdapter.ts      # FxTwitter API 対応
-│       └── TwitterAdapter.ts        # 統合アダプター（フォールバック）
+│       ├── TweetFetcher.ts          # 取得のインターフェース
+│       ├── TwitterAdapter.ts        # 統合アダプター（フォールバック）
+│       ├── VxTwitterAdapter.ts      # vxTwitter からの取得
+│       ├── FxTwitterAdapter.ts      # FxTwitter からの取得
+│       ├── vxTweetMapper.ts         # vxTwitter の応答 → Tweet
+│       └── fxTweetMapper.ts         # FxTwitter の応答 → Tweet
 ├── infrastructure/                   # インフラ層
 │   ├── db/
-│   │   ├── RedisChannelConfigRepository.ts  # 設定 CRUD + LRU キャッシュ + Pub/Sub
-│   │   └── RedisReplyLogger.ts              # リプライ記録
+│   │   ├── redisClient.ts           # Redis クライアントの生成と接続
+│   │   ├── RedisChannelConfigRepository.ts  # 設定の取得 + キャッシュ + Pub/Sub
+│   │   └── Redis*.ts                # ギルド、BAN、記事、お知らせ、返信ログ
+│   ├── stream/
+│   │   └── AnnouncementStreamConsumer.ts    # お知らせの受信（Redis Streams）
 │   ├── http/
-│   │   ├── HttpClient.ts            # HTTP 通信
-│   │   └── VideoDownloader.ts       # 動画ダウンロード
+│   │   ├── HttpClient.ts            # ファイルサイズの取得
+│   │   ├── VideoDownloader.ts       # 動画ダウンロード
+│   │   ├── HealthServer.ts          # ヘルスチェック
+│   │   └── orvalFetch.ts            # 生成した API クライアントの通信
 │   └── filesystem/
 │       └── FileManager.ts           # ファイル操作
-├── db/                               # Redis 接続管理
-│   ├── init.ts                      # Redis クライアント初期化
-│   ├── connect.ts                   # 接続処理
-│   └── replyLogger.ts              # リプライログ操作
-├── fxtwitter/                        # FxTwitter API 定義
-│   ├── api.ts                       # レスポンス型
-│   └── fxtwitter.ts                 # API 呼び出し
-├── vxtwitter/                        # vxTwitter API 定義
-│   ├── api.ts                       # レスポンス型
-│   └── vxtwitter.ts                 # API 呼び出し
+├── fxtwitter/                        # FxTwitter API クライアント（型とスキーマは自動生成）
+├── vxtwitter/                        # vxTwitter API クライアント（型とスキーマは自動生成）
 └── utils/
-    ├── logger.ts                    # Winston ロガー
-    └── cleanupOrphanedConfigs.ts    # 孤立設定キーの掃除
+    └── logger.ts                    # Winston ロガー
 ```
 
 ### 共有パッケージ
@@ -107,7 +122,7 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 | `MediaHandler`         | メディアのフィルタリング・分類                   |
 | `ChannelConfigService` | チャンネル許可判定、Redis 障害時のフォールバック |
 
-`ChannelConfigService` は `IChannelConfigRepository` インターフェースに依存し、Redis の実装詳細を知りません。
+`ChannelConfigService` は `IChannelConfigRepository` の `getConfig` だけに依存し、Redis の実装詳細を知りません。
 
 ### 2. Adapter 層（外部システムとの接続）
 
@@ -115,19 +130,21 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 
 #### Discord Adapter
 
-| クラス           | 役割                                                  |
-| ---------------- | ----------------------------------------------------- |
-| `MessageHandler` | メッセージ受信 → URL 抽出 → ツイート取得 → Embed 返信 |
-| `EmbedBuilder`   | Discord Embed の組み立て                              |
+| クラス                                    | 役割                                         |
+| ----------------------------------------- | -------------------------------------------- |
+| `MessageHandler`                          | 受付の判定 → URL 抽出 → ツイート取得の進行   |
+| `TweetReplySender`                        | ギルドの設定に応じた返信の送信と記録         |
+| `ComponentsV2Builder` / `DiscordEmbedBuilder` | v2 / v1 の表示の組み立て                 |
+| `GuildHandler`                            | 参加・退出と、Dashboard に見せるチャンネル一覧 |
 
 #### Twitter Adapter
 
-| クラス               | 役割                                                      |
-| -------------------- | --------------------------------------------------------- |
-| `BaseTwitterAdapter` | API レスポンス → `Tweet` モデル変換の共通処理             |
-| `VxTwitterAdapter`   | vxTwitter API 対応                                        |
-| `FxTwitterAdapter`   | FxTwitter API 対応                                        |
-| `TwitterAdapter`     | 複数 API の統合（VxTwitter → FxTwitter のフォールバック） |
+| クラス・関数                | 役割                                                      |
+| --------------------------- | --------------------------------------------------------- |
+| `VxTwitterAdapter`          | vxTwitter からの取得とエラー処理                          |
+| `FxTwitterAdapter`          | FxTwitter からの取得とエラー処理                          |
+| `vxToTweet` / `fxToTweet`   | API レスポンスを `Tweet` に変換する純粋関数               |
+| `TwitterAdapter`            | 複数 API の統合（VxTwitter → FxTwitter のフォールバック） |
 
 ### 3. Infrastructure 層（技術的詳細）
 
@@ -135,9 +152,9 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 
 | クラス                         | 役割                                                               |
 | ------------------------------ | ------------------------------------------------------------------ |
-| `RedisChannelConfigRepository` | `IChannelConfigRepository` の Redis 実装。LRU キャッシュ + Pub/Sub |
+| `RedisChannelConfigRepository` | チャンネル設定の取得。LRU キャッシュ + Pub/Sub                     |
 | `RedisReplyLogger`             | リプライ記録の Redis 実装                                          |
-| `HttpClient`                   | HTTP 通信                                                          |
+| `HttpClient`                   | ファイルサイズの取得                                               |
 | `VideoDownloader`              | 動画ダウンロード                                                   |
 | `FileManager`                  | ファイルシステム操作                                               |
 
@@ -147,13 +164,13 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 Core 層 ← Adapter 層 ← Infrastructure 層
   ↑          ↑               ↑
   └──────────┴───────────────┘
-        index.ts（DI）
+     composition.ts（DI）
 ```
 
 - **Core 層**: 他のどの層にも依存しない（`@twitterrx/shared` の型定義のみ参照）
 - **Adapter 層**: Core 層のモデル・サービスに依存
-- **Infrastructure 層**: `@twitterrx/shared` のインターフェースを実装
-- **index.ts**: すべてを組み立てる（Dependency Injection）
+- **Infrastructure 層**: Core 層と `@twitterrx/shared` のインターフェースを実装。Adapter 層は参照しない
+- **composition.ts**: すべてを組み立てる（Dependency Injection）。`index.ts` と E2E から使う（ADR 0011）
 
 ## チャンネル設定のデータフロー
 
@@ -162,7 +179,7 @@ Dashboard (Web UI)
     │
     │ saveConfig()
     ▼
-┌────────┐    Pub/Sub "config:updated"    ┌──────────────────────┐
+┌────────┐    Pub/Sub "config:update"     ┌──────────────────────┐
 │ SQLite │──────────────────────────────►│ Redis                 │
 │ (SoT)  │        reseed on start        │ app:guild:{id}:config │
 └────────┘                                └───────────┬──────────┘
@@ -252,11 +269,11 @@ describe("MessageHandler", () => {
     const mockTwitterAdapter = {
       fetchTweet: vi.fn().mockResolvedValue(mockTweet),
     };
-    const handler = new MessageHandler(
+    const handler = new MessageHandler({
       processor,
-      mockTwitterAdapter, // モックを注入
+      twitterAdapter: mockTwitterAdapter, // モックを注入
       // ...
-    );
+    });
   });
 });
 ```
@@ -268,8 +285,8 @@ describe("MessageHandler", () => {
 ```typescript
 describe("TwitterAdapter Integration", () => {
   it("should fetch real tweet", async () => {
-    const adapter = TwitterAdapter.createDefault();
-    const tweet = await adapter.fetchTweet(realTweetUrl);
+    const { twitterAdapter } = createTwitterAdapters();
+    const tweet = await twitterAdapter.fetchTweet(realTweetUrl);
     expect(tweet).toBeDefined();
   });
 });
@@ -279,18 +296,16 @@ describe("TwitterAdapter Integration", () => {
 
 ### 新しい Twitter API の追加
 
-1. `BaseTwitterAdapter` を継承
-2. `TwitterAdapter` のコンストラクタに追加
-3. 既存コードは無変更
+1. `ITwitterAdapter` を実装し、応答から `Tweet` への変換を純粋関数で用意する
+2. `composition.ts` の `createTwitterAdapters()` で組み立てる
 
 ### 別チャットプラットフォームへの対応
 
 1. `adapters/slack/` などを作成
 2. `MessageHandler` と同等のクラスを実装
-3. `index.ts` で組み立て
+3. `composition.ts` で組み立て
 
 ### ストレージの変更
 
-1. `IChannelConfigRepository` を実装した新クラスを作成
-2. `index.ts` の DI 部分のみ変更
-3. 他のコードは無変更
+1. `IChannelConfigRepository` の `getConfig` を実装した新クラスを作成
+2. `composition.ts` の組み立てを変更
