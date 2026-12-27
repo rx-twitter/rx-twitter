@@ -16,7 +16,7 @@ import {
   MessageFlags,
 } from "discord.js";
 
-import { ITwitterAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import { ITwitterAdapter } from "#/adapters/twitter/TweetFetcher.js";
 import type { IReplyLogger } from "#/core/models/ReplyLog.js";
 import { Tweet } from "#/core/models/Tweet.js";
 import { ArticlePostService } from "#/core/services/ArticlePostService.js";

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChannelType, MessageFlags } from "discord.js";
 
-import type { ITwitterAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import type { ITwitterAdapter } from "#/adapters/twitter/TweetFetcher.js";
 import type {
   IFileManager,
   IVideoDownloader,

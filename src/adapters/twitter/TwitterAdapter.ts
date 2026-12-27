@@ -2,7 +2,7 @@ import { Tweet } from "#/core/models/Tweet.js";
 import logger from "#/utils/logger.js";
 import { VxTwitterServerError } from "#/vxtwitter/api.js";
 
-import { ITwitterAdapter } from "./BaseTwitterAdapter.js";
+import { ITwitterAdapter } from "./TweetFetcher.js";
 
 /**
  * 複数のTwitterアダプターを統合し、フォールバック機能を提供
