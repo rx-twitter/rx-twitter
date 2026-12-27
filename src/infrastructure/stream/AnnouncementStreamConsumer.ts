@@ -10,7 +10,7 @@ import {
 } from "@rx-twitter/shared";
 
 import type { DeadLetterInfo, IAnnouncementRepository } from "#/core/models/Announcement.js";
-import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+import { type AppRedisClient, closeRedis } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 /** お知らせ受信時に呼ばれるハンドラ。throw した場合は再配信対象となる */
@@ -323,7 +323,7 @@ export class AnnouncementStreamConsumer {
     this.running = false;
     if (this.client) {
       try {
-        await this.client.quit();
+        await closeRedis(this.client);
       } catch (err) {
         logger.error("[AnnouncementStream] Error during shutdown:", err);
       }
