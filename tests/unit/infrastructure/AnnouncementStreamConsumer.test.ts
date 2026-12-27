@@ -283,11 +283,19 @@ describe("AnnouncementStreamConsumer internals", () => {
 
   describe("shutdown", () => {
     it("running を false にする", async () => {
-      const quitClient = { ...client, quit: vi.fn().mockResolvedValue(undefined) };
+      const quitClient = { ...client, isReady: true, quit: vi.fn().mockResolvedValue(undefined) };
       (consumer as unknown as { client: typeof quitClient }).client = quitClient;
       await consumer.shutdown();
       expect(consumer.getStatus().running).toBe(false);
       expect(quitClient.quit).toHaveBeenCalled();
+    });
+
+    it("Redis に届かないときは、応答を待たずに閉じる", async () => {
+      const lostClient = { isReady: false, quit: vi.fn(), destroy: vi.fn() };
+      (consumer as unknown as { client: typeof lostClient }).client = lostClient;
+      await consumer.shutdown();
+      expect(lostClient.destroy).toHaveBeenCalled();
+      expect(lostClient.quit).not.toHaveBeenCalled();
     });
   });
 
@@ -296,6 +304,7 @@ describe("AnnouncementStreamConsumer internals", () => {
       const rich = {
         on: vi.fn(),
         isOpen: false,
+        isReady: true,
         connect: vi.fn().mockImplementation(async () => {
           rich.isOpen = true; // 実 node-redis は connect 後に isOpen=true になる
         }),
@@ -332,6 +341,7 @@ describe("AnnouncementStreamConsumer internals", () => {
         on: vi.fn(),
         connect: vi.fn().mockResolvedValue(undefined),
         isOpen: true,
+        isReady: true,
         xGroupCreate: vi.fn().mockResolvedValue("OK"),
         xAutoClaim: vi.fn().mockImplementation(async () => {
           autoClaimCalls++;

@@ -4,7 +4,7 @@ import path from "node:path";
 import { Client, GatewayIntentBits, Partials } from "discord.js";
 
 import { createApp } from "#/composition.js";
-import { connectRedis, createRedisClient } from "#/infrastructure/db/redisClient.js";
+import { closeRedis, connectRedis, createRedisClient } from "#/infrastructure/db/redisClient.js";
 import { HealthServer } from "#/infrastructure/http/HealthServer.js";
 import logger from "#/utils/logger.js";
 
@@ -104,7 +104,6 @@ client.on("messageCreate", async (message) => {
 });
 
 // 翻訳ボタンの集約ハンドラ。起動時に1回だけ登録する（ADR 0009）。
-// スポイラーボタンはメッセージ単位の collector で待ち受けるため、ここでは扱わない（ADR 0004）。
 client.on("interactionCreate", async (interaction) => {
   try {
     await app.translationInteractionHandler.handle(interaction);
@@ -131,7 +130,7 @@ const shutdown = async (signal: string): Promise<void> => {
     await healthServer.stop();
     await app.announcementConsumer.shutdown();
     await app.channelConfigRepository.shutdown();
-    await redis.quit();
+    await closeRedis(redis);
     client.destroy();
 
     logger.info("[Bot] Graceful shutdown completed");

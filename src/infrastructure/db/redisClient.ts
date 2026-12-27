@@ -25,3 +25,16 @@ export const connectRedis = async (redis: AppRedisClient): Promise<void> => {
     throw err;
   }
 };
+
+/**
+ * 接続を閉じる
+ *
+ * 切断中の quit は再接続できるまで終わらないため、応答を待たずに閉じる。
+ */
+export const closeRedis = async (redis: AppRedisClient): Promise<void> => {
+  if (redis.isReady) {
+    await redis.quit();
+  } else {
+    redis.destroy();
+  }
+};
