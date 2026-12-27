@@ -7,7 +7,7 @@ vi.mock("#/utils/logger.js", () => ({
 }));
 
 import { ChannelConfigService, type FallbackPolicies } from "#/core/services/ChannelConfigService.js";
-import { redis } from "#/db/init.js";
+import { createRedisClient } from "#/infrastructure/db/redisClient.js";
 import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelConfigRepository.js";
 
 /**
@@ -22,6 +22,8 @@ import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelCo
  */
 const RUN = process.env.RUN_REDIS_INTEGRATION === "1";
 
+const redis = createRedisClient(process.env.REDIS_URL || "redis://localhost:6379");
+
 const configKey = (guildId: string): string => `app:guild:${guildId}:config`;
 
 /** テスト間でデータが混ざらないよう、ギルドごとに一意な ID を振る */
@@ -30,7 +32,7 @@ const generateTestGuildId = (): string => `test-${Date.now()}-${Math.random().to
 /**
  * テスト用のギルド設定を Redis へ書き込む
  *
- * Repository と同じ接続（@/db/init の redis）を使う。別クライアントで書くと
+ * Repository と同じ接続を使う。別クライアントで書くと
  * 「書いたのに読めない」状態を作り込むことになり、結合を検証できない。
  */
 const seedGuildConfig = async (guildId: string, overrides: Partial<GuildConfig> = {}): Promise<GuildConfig> => {
@@ -67,7 +69,7 @@ describe.skipIf(!RUN)("チャンネル設定 (integration, real Redis)", () => {
   beforeEach(async () => {
     testGuildId = generateTestGuildId();
     // Repository は接続済みの redis を duplicate して Pub/Sub を張るため、接続後に生成する
-    repository = new RedisChannelConfigRepository();
+    repository = new RedisChannelConfigRepository(redis);
     // コンストラクタ内の購読初期化は非同期で、完了時に劣化モード監視のタイマーを張る。
     // 完了前に shutdown するとそのタイマーが取り残されるため、購読成立を Redis 側で確認して待つ
     await vi.waitFor(async () => {

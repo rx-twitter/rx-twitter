@@ -1,6 +1,6 @@
 import type { ConfigResult, GuildConfig, IChannelConfigRepository } from "@rx-twitter/shared";
 
-import { redis } from "#/db/init.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 /**
@@ -21,11 +21,11 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private readonly maxCacheSize: number = 1000;
   private readonly revalidateIntervalMs: number = 5 * 60 * 1000; // 5分
   private readonly degradedModeCheckIntervalMs: number = 30 * 1000; // 30秒
-  private subscriber: typeof redis | null = null;
+  private subscriber: AppRedisClient | null = null;
   private isSubscribed: boolean = false;
   private degradedModeTimer: NodeJS.Timeout | null = null;
 
-  constructor() {
+  constructor(private readonly redis: AppRedisClient) {
     this.initializeSubscriber();
   }
 
@@ -34,14 +34,14 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
    */
   async performHealthCheck(): Promise<boolean> {
     try {
-      const pong = await redis.ping();
+      const pong = await this.redis.ping();
       if (pong !== "PONG") {
         logger.error("[ConfigRepo] Health check failed: unexpected PING response");
         return false;
       }
 
       // スキーマバージョンの確認
-      const schemaVersion = await redis.get("app:config:schema_version");
+      const schemaVersion = await this.redis.get("app:config:schema_version");
       if (!schemaVersion) {
         logger.warn("[ConfigRepo] Schema version not found, may need reseed");
       }
@@ -60,7 +60,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private async initializeSubscriber(): Promise<void> {
     try {
       // 新しいRedis接続を作成（Pub/Sub専用）
-      this.subscriber = redis.duplicate();
+      this.subscriber = this.redis.duplicate();
 
       // error ハンドラを先に設定
       this.subscriber.on("error", (err) => {
@@ -141,7 +141,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private async fetchFromRedis(guildId: string): Promise<ConfigResult> {
     try {
       const key = `app:guild:${guildId}:config`;
-      const data = await redis.get(key);
+      const data = await this.redis.get(key);
 
       if (!data) {
         return { kind: "not_found" };
@@ -265,7 +265,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
    */
   async saveConfig(config: GuildConfig): Promise<void> {
     const key = `app:guild:${config.guildId}:config`;
-    await redis.set(key, JSON.stringify(config));
+    await this.redis.set(key, JSON.stringify(config));
 
     // キャッシュを無効化
     this.cache.delete(config.guildId);
@@ -278,7 +278,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
    */
   async notifyUpdate(guildId: string, version: number): Promise<void> {
     const message = JSON.stringify({ guildId, version, updatedAt: new Date().toISOString() });
-    await redis.publish("config:update", message);
+    await this.redis.publish("config:update", message);
     logger.info(`[ConfigRepo] Published update notification for guild ${guildId}`);
   }
 

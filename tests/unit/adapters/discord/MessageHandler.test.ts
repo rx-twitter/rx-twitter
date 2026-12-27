@@ -8,7 +8,7 @@ import type {
 } from "#/adapters/discord/MessageHandler.js";
 import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
 import { ComponentsV2Builder } from "#/adapters/discord/ComponentsV2Builder.js";
-import type { IReplyLogger } from "#/db/replyLogger.js";
+import type { IReplyLogger } from "#/core/models/ReplyLog.js";
 import type { ChannelConfigService } from "#/core/services/ChannelConfigService.js";
 import type { ArticlePostService } from "#/core/services/ArticlePostService.js";
 import type { MediaHandler } from "#/core/services/MediaHandler.js";

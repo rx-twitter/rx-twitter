@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { TEST_URLS } from "../fixtures/test-urls.js";
-import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
+import { createTwitterAdapters } from "#/composition.js";
 
 /**
  * vxTwitter / FxTwitter の実 API に対する統合テスト。
@@ -16,7 +16,7 @@ import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
 const RUN = process.env.RUN_LIVE_API_TESTS === "1";
 
 describe.skipIf(!RUN)("Twitter API統合テスト", () => {
-  const adapter = TwitterAdapter.createDefault();
+  const { twitterAdapter: adapter } = createTwitterAdapters();
 
   // CI環境では外部APIへのアクセスが遅い可能性があるため、タイムアウトを長めに設定
   const TIMEOUT = process.env.CI === "true" ? 30000 : 15000;

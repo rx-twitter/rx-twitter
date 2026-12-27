@@ -7,19 +7,17 @@ import { isSameLanguage, isVxTranslationLanguage } from "#/adapters/twitter/vxTr
 import type { Tweet, TweetArticle, TweetMedia, TweetTranslation } from "#/core/models/Tweet.js";
 import { extractArticleId } from "#/core/services/TweetProcessor.js";
 import logger from "#/utils/logger.js";
-import { VxTwitterApi, VxTwitterServerError } from "#/vxtwitter/api.js";
+import { type VxTwitterApi, VxTwitterServerError } from "#/vxtwitter/api.js";
 import type { VxTwitter } from "#/vxtwitter/vxtwitter.js";
 
 /**
  * VxTwitter API アダプター
  */
 export class VxTwitterAdapter extends BaseTwitterAdapter implements ITwitterAdapter, ITweetTranslationAdapter {
-  private readonly api: VxTwitterApi;
   private readonly URL_REGEX = /\/(x|twitter)/;
 
-  constructor(api?: VxTwitterApi) {
+  constructor(private readonly api: VxTwitterApi) {
     super();
-    this.api = api || new VxTwitterApi();
   }
 
   protected transformUrl(url: string): string {

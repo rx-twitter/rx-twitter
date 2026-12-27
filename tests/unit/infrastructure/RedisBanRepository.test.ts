@@ -2,24 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BanEntry } from "#/core/models/BanEntry.js";
 
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    sAdd: vi.fn(),
-    sRem: vi.fn(),
-    sIsMember: vi.fn(),
-    sMembers: vi.fn(),
-    set: vi.fn(),
-    get: vi.fn(),
-    del: vi.fn(),
-  },
-}));
-
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
 import { RedisBanRepository } from "#/infrastructure/db/RedisBanRepository.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  sAdd: vi.fn(),
+  sRem: vi.fn(),
+  sIsMember: vi.fn(),
+  sMembers: vi.fn(),
+  set: vi.fn(),
+  get: vi.fn(),
+  del: vi.fn(),
+} as unknown as AppRedisClient;
 
 const makeUserEntry = (overrides: Partial<BanEntry> = {}): BanEntry => ({
   targetId: "user-1",
@@ -43,7 +41,7 @@ describe("RedisBanRepository", () => {
   let repo: RedisBanRepository;
 
   beforeEach(() => {
-    repo = new RedisBanRepository();
+    repo = new RedisBanRepository(redis);
     vi.clearAllMocks();
   });
 

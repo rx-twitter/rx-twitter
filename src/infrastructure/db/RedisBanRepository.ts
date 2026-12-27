@@ -1,5 +1,5 @@
 import type { BanEntry, BanTargetType, IBanRepository } from "#/core/models/BanEntry.js";
-import { redis } from "#/db/init.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 const BAN_SET_KEY = "app:ban:list";
@@ -24,12 +24,14 @@ const metaKey = (targetId: string, targetType: BanTargetType): string =>
  * フィルタリングはアプリケーション側で行う。
  */
 export class RedisBanRepository implements IBanRepository {
+  constructor(private readonly redis: AppRedisClient) {}
+
   /**
    * 対象を BAN リストに追加する
    */
   async addBan(entry: BanEntry): Promise<void> {
-    await redis.sAdd(BAN_SET_KEY, setMember(entry.targetId, entry.targetType));
-    await redis.set(metaKey(entry.targetId, entry.targetType), JSON.stringify(entry));
+    await this.redis.sAdd(BAN_SET_KEY, setMember(entry.targetId, entry.targetType));
+    await this.redis.set(metaKey(entry.targetId, entry.targetType), JSON.stringify(entry));
     logger.info(`[BanRepo] Added ${entry.targetType} ban for ${entry.targetId}`, {
       reason: entry.reason,
       bannedBy: entry.bannedBy,
@@ -40,8 +42,8 @@ export class RedisBanRepository implements IBanRepository {
    * 対象の BAN を解除する
    */
   async removeBan(targetId: string, targetType: BanTargetType): Promise<void> {
-    await redis.sRem(BAN_SET_KEY, setMember(targetId, targetType));
-    await redis.del(metaKey(targetId, targetType));
+    await this.redis.sRem(BAN_SET_KEY, setMember(targetId, targetType));
+    await this.redis.del(metaKey(targetId, targetType));
     logger.info(`[BanRepo] Removed ${targetType} ban for ${targetId}`);
   }
 
@@ -49,7 +51,7 @@ export class RedisBanRepository implements IBanRepository {
    * 対象が BAN されているか確認する
    */
   async isBanned(targetId: string, targetType: BanTargetType): Promise<boolean> {
-    const result = await redis.sIsMember(BAN_SET_KEY, setMember(targetId, targetType));
+    const result = await this.redis.sIsMember(BAN_SET_KEY, setMember(targetId, targetType));
     return result === 1;
   }
 
@@ -57,7 +59,7 @@ export class RedisBanRepository implements IBanRepository {
    * 全 BAN エントリを取得する（targetType でフィルタ可能）
    */
   async listBans(targetType?: BanTargetType): Promise<BanEntry[]> {
-    const members = await redis.sMembers(BAN_SET_KEY);
+    const members = await this.redis.sMembers(BAN_SET_KEY);
     if (members.length === 0) return [];
 
     // targetType でフィルタ
@@ -67,7 +69,7 @@ export class RedisBanRepository implements IBanRepository {
       filtered.map(async (member: string) => {
         const [type, ...rest] = member.split(":");
         const id = rest.join(":");
-        const json = await redis.get(metaKey(id, type as BanTargetType));
+        const json = await this.redis.get(metaKey(id, type as BanTargetType));
         if (!json) return null;
         try {
           return JSON.parse(json) as BanEntry;

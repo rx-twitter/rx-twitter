@@ -65,12 +65,4 @@ describe("TwitterAdapter", () => {
       expect(fallbackAdapter.fetchTweet).toHaveBeenCalled();
     });
   });
-
-  describe("createDefault", () => {
-    it("デフォルトインスタンスを作成できる", () => {
-      const adapter = TwitterAdapter.createDefault();
-
-      expect(adapter).toBeInstanceOf(TwitterAdapter);
-    });
-  });
 });

@@ -7,10 +7,8 @@
 
 import type { Client } from "discord.js";
 
-import type { AppRedisClient } from "#/db/init.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
-
-const ENABLE_ORPHAN_CLEANUP = process.env.ENABLE_ORPHAN_CLEANUP === "true";
 
 /**
  * 孤立した config をクリーンアップ
@@ -20,9 +18,10 @@ const ENABLE_ORPHAN_CLEANUP = process.env.ENABLE_ORPHAN_CLEANUP === "true";
  *
  * @param client Discord Client
  * @param redis Redis インスタンス
+ * @param enabled 掃除を行うか（ENABLE_ORPHAN_CLEANUP）
  */
-export async function cleanupOrphanedConfigs(client: Client, redis: AppRedisClient): Promise<void> {
-  if (!ENABLE_ORPHAN_CLEANUP) {
+export async function cleanupOrphanedConfigs(client: Client, redis: AppRedisClient, enabled: boolean): Promise<void> {
+  if (!enabled) {
     logger.info("[Cleanup] Orphan cleanup is disabled (set ENABLE_ORPHAN_CLEANUP=true to enable)");
     return;
   }
