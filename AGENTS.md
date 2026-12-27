@@ -37,12 +37,11 @@ src/
 ├── config/             # アプリ設定 (config.ts, env.ts)
 ├── core/               # ビジネスロジック（依存性なし）
 │   ├── models/         #   Tweet 型定義 (ADT)
-│   └── services/       #   TweetProcessor, MediaHandler, ChannelConfigService
+│   └── services/       #   TweetProcessor, ChannelConfigService など
 ├── fxtwitter/          # FxTwitter API クライアント
 ├── infrastructure/     # 外部リソース実装
 │   ├── db/             #   redisClient と各 Repository
-│   ├── filesystem/     #   FileManager
-│   ├── http/           #   HttpClient, HealthServer, VideoDownloader
+│   ├── http/           #   HealthServer, orvalFetch
 │   └── stream/         #   AnnouncementStreamConsumer
 ├── utils/              # ロガー
 ├── vxtwitter/          # VxTwitter API クライアント
@@ -107,7 +106,7 @@ DDD、Clean Architecture、Onion Architecture、Hexagonal Architecture などの
 | Service | `src/core/services/` |
 | Repository | `src/infrastructure/db/` |
 | Entity | `src/core/models/` |
-| Client | `src/adapters/twitter/`、`src/fxtwitter/`、`src/vxtwitter/`、`src/infrastructure/http/` の `HttpClient` と `VideoDownloader` |
+| Client | `src/adapters/twitter/`、`src/fxtwitter/`、`src/vxtwitter/`、`src/infrastructure/http/orvalFetch.ts` |
 
 守ること:
 

@@ -7,7 +7,6 @@ export default defineConfig({
     globals: true,
     environment: "node",
     exclude: ["node_modules", "dist"],
-    globalSetup: "./tests/globalSetup.ts",
     env: {
       NODE_ENV: "test",
     },

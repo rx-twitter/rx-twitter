@@ -59,7 +59,7 @@ function handleMessage(message: Message | null): void {
 
 - 依存関係は引数注入（DI）で渡し、モジュール内部でのハードコードを禁止する。
 - Discord.js・外部 Twitter API など副作用を持つライブラリへの直接呼び出しは、
-  薄いアダプター層（`ITwitterAdapter`・`EmbedBuilder` など）を介してのみ行う。
+  薄いアダプター層（`ITwitterAdapter`・`ComponentsV2Builder` など）を介してのみ行う。
 - テスト対象の関数は純粋関数を優先し、グローバル状態への依存を最小化すること。
 - Vitest を用いたユニットテストを各ドメインモジュールに対して作成すること。
 
@@ -93,7 +93,7 @@ Discord イベントハンドリングと外部 API 呼び出しは実装が複�
   `infrastructure/http/` に閉じること。取得結果の `Tweet` への変換は `adapters/twitter/` が担う。
 - Core 層（`core/`）は外部ライブラリに依存してはならない（MUST NOT）。
   同じリポジトリの共有パッケージ `@rx-twitter/shared` は使ってよい。
-- ファイル名はその責務を端的に表すこと（例: `TweetProcessor.ts`, `EmbedBuilder.ts`）。
+- ファイル名はその責務を端的に表すこと（例: `TweetProcessor.ts`, `ComponentsV2Builder.ts`）。
 
 **根拠**: SRP への違反は変更影響範囲を拡大し、テスト設計を困難にする。
 Discord Bot では Discord イベント処理・Twitter API 通信・ビジネスロジックが
@@ -164,4 +164,4 @@ Discord Bot では Discord イベント処理・Twitter API 通信・ビジネ�
 
 ---
 
-**バージョン**: 2.0.0 | **批准日**: 2026-04-05 | **最終修正日**: 2026-12-27
+**バージョン**: 2.0.1 | **批准日**: 2026-04-05 | **最終修正日**: 2026-12-27

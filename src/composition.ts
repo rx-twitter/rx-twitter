@@ -4,16 +4,13 @@ import type { Client } from "discord.js";
 import { AnnouncementDelivery } from "#/adapters/discord/AnnouncementDelivery.js";
 import { ComponentsV2Builder } from "#/adapters/discord/ComponentsV2Builder.js";
 import { DiscordAnnouncementSender } from "#/adapters/discord/DiscordAnnouncementSender.js";
-import { DiscordEmbedBuilder } from "#/adapters/discord/EmbedBuilder.js";
 import { GuildHandler } from "#/adapters/discord/GuildHandler.js";
 import { MessageDeleteHandler } from "#/adapters/discord/MessageDeleteHandler.js";
 import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
 import { OwnerCommandHandler } from "#/adapters/discord/OwnerCommandHandler.js";
 import { PresenceUpdater } from "#/adapters/discord/PresenceUpdater.js";
-import { SpoilerReply } from "#/adapters/discord/SpoilerReply.js";
 import { TranslationInteractionHandler } from "#/adapters/discord/TranslationInteractionHandler.js";
 import { TweetReplySender } from "#/adapters/discord/TweetReplySender.js";
-import { VideoAttachments } from "#/adapters/discord/VideoAttachments.js";
 import { FxTwitterAdapter } from "#/adapters/twitter/FxTwitterAdapter.js";
 import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
 import { VxTwitterAdapter } from "#/adapters/twitter/VxTwitterAdapter.js";
@@ -21,7 +18,6 @@ import { AnnouncementService } from "#/core/services/AnnouncementService.js";
 import { ArticlePostService } from "#/core/services/ArticlePostService.js";
 import { BanService } from "#/core/services/BanService.js";
 import { ChannelConfigService, type FallbackPolicies } from "#/core/services/ChannelConfigService.js";
-import { MediaHandler } from "#/core/services/MediaHandler.js";
 import { TweetProcessor } from "#/core/services/TweetProcessor.js";
 import { FxTwitterApi } from "#/fxtwitter/api.js";
 import { RedisAnnouncementRepository } from "#/infrastructure/db/RedisAnnouncementRepository.js";
@@ -31,9 +27,6 @@ import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelCo
 import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import { RedisGuildRepository } from "#/infrastructure/db/RedisGuildRepository.js";
 import { RedisReplyLogger } from "#/infrastructure/db/RedisReplyLogger.js";
-import { FileManager } from "#/infrastructure/filesystem/FileManager.js";
-import { HttpClient } from "#/infrastructure/http/HttpClient.js";
-import { VideoDownloader } from "#/infrastructure/http/VideoDownloader.js";
 import { AnnouncementStreamConsumer } from "#/infrastructure/stream/AnnouncementStreamConsumer.js";
 import { VxTwitterApi } from "#/vxtwitter/api.js";
 
@@ -46,10 +39,6 @@ export interface AppDependencies {
   ownerUserId: string;
   fallbackPolicies: FallbackPolicies;
   replyLogTtlSeconds: number;
-  /** 動画を一時的に置くディレクトリ */
-  tmpDir: string;
-  /** 運用側が設定した添付上限のキャップ。未指定なら guild のブーストレベルのみで決まる */
-  mediaSizeCap?: number;
 }
 
 /**
@@ -95,26 +84,10 @@ export const createApp = (deps: AppDependencies) => {
 
   const { twitterAdapter, translationAdapter } = createTwitterAdapters();
 
-  const mediaHandler = new MediaHandler(new HttpClient());
-  const videoAttachments = new VideoAttachments(
-    mediaHandler,
-    new FileManager(),
-    new VideoDownloader(),
-    deps.tmpDir,
-    deps.mediaSizeCap
-  );
   const messageHandler = new MessageHandler({
     processor: new TweetProcessor(),
     twitterAdapter,
-    replySender: new TweetReplySender({
-      replyLogger,
-      channelConfigService,
-      embedBuilder: new DiscordEmbedBuilder(),
-      componentsV2Builder: new ComponentsV2Builder(),
-      mediaHandler,
-      videoAttachments,
-      spoilerReply: new SpoilerReply(videoAttachments),
-    }),
+    replySender: new TweetReplySender(replyLogger, new ComponentsV2Builder()),
     channelConfigService,
     banService,
     articlePostService,
@@ -132,7 +105,7 @@ export const createApp = (deps: AppDependencies) => {
     guildHandler,
     messageDeleteHandler: new MessageDeleteHandler(client, replyLogger),
     messageHandler,
-    ownerCommandHandler: new OwnerCommandHandler(ownerUserId, banService, client, channelConfigService),
+    ownerCommandHandler: new OwnerCommandHandler(ownerUserId, banService, client),
     presence: new PresenceUpdater(client, deps.version, () => redis.get(DASHBOARD_VERSION_KEY)),
     translationInteractionHandler: new TranslationInteractionHandler(translationAdapter),
   };

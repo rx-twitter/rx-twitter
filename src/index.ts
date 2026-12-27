@@ -8,7 +8,7 @@ import { connectRedis, createRedisClient } from "#/infrastructure/db/redisClient
 import { HealthServer } from "#/infrastructure/http/HealthServer.js";
 import logger from "#/utils/logger.js";
 
-import config, { ROOT_DIR } from "./config/config.js";
+import { ROOT_DIR } from "./config/config.js";
 import { loadEnv } from "./config/env.js";
 
 const PRESENCE_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
@@ -49,8 +49,6 @@ const app = createApp({
   ownerUserId: env.ownerUserId,
   fallbackPolicies: env.fallbackPolicies,
   replyLogTtlSeconds: env.replyLogTtlSeconds,
-  tmpDir: path.join(path.dirname(ROOT_DIR), "tmp"),
-  mediaSizeCap: config.MEDIA_MAX_FILE_SIZE,
 });
 
 const healthServer = new HealthServer(

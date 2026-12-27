@@ -31,7 +31,7 @@ plan.md（必須）、spec.md（ユーザーストーリーに必須）、resear
 
 ## コンスティテューション品質タスク（全フィーチャー共通）
 
-> 参照: `.specify/memory/constitution.md` v2.0.0\
+> 参照: `.specify/memory/constitution.md` v2.0.1\
 > 以下のタスクは全フィーチャーのフェーズ末尾にレビュータスクとして追加すること。
 
 - [ ] CQXX [P] クリーンコード確認: 命名・定数化・DRY を目視レビュー（原則 I）

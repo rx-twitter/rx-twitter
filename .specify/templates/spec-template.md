@@ -112,7 +112,7 @@ _不明確な要件のマーク例:_
 
 ## コンスティテューション制約チェック _（必須）_
 
-> 参照: `.specify/memory/constitution.md` v2.0.0 —
+> 参照: `.specify/memory/constitution.md` v2.0.1 —
 > このセクションはすべての仕様に含めること。
 
 | 原則               | このフィーチャーへの影響                              |
