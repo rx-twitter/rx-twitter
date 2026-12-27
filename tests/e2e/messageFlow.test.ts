@@ -91,11 +91,7 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
     handler = app.messageHandler;
     channelConfigRepository = app.channelConfigRepository;
 
-    // Repository の Pub/Sub 購読が張られるまで待つ（未完了で shutdown するとタイマーが残る）
-    await vi.waitFor(async () => {
-      const subscribers = await redis.pubSubNumSub("config:update");
-      expect(subscribers["config:update"]).toBeGreaterThanOrEqual(1);
-    });
+    await channelConfigRepository.start();
   });
 
   afterEach(async () => {
