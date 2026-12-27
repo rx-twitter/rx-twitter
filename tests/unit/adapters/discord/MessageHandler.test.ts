@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ChannelType, MessageFlags } from "discord.js";
+import { ChannelType, type ContainerBuilder, MessageFlags } from "discord.js";
 
 import type { ITwitterAdapter } from "#/adapters/twitter/TweetFetcher.js";
-import type {
-  IFileManager,
-  IVideoDownloader,
-} from "#/adapters/discord/MessageHandler.js";
+import type { GuildHandler } from "#/adapters/discord/GuildHandler.js";
 import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
+import { SpoilerReply } from "#/adapters/discord/SpoilerReply.js";
+import { TweetReplySender } from "#/adapters/discord/TweetReplySender.js";
+import {
+  type IFileManager,
+  type IVideoDownloader,
+  VideoAttachments,
+} from "#/adapters/discord/VideoAttachments.js";
 import { ComponentsV2Builder } from "#/adapters/discord/ComponentsV2Builder.js";
 import type { IReplyLogger } from "#/core/models/ReplyLog.js";
 import type { ChannelConfigService } from "#/core/services/ChannelConfigService.js";
+import type { BanService } from "#/core/services/BanService.js";
 import type { ArticlePostService } from "#/core/services/ArticlePostService.js";
 import type { MediaHandler } from "#/core/services/MediaHandler.js";
 import type { TweetProcessor } from "#/core/services/TweetProcessor.js";
@@ -86,9 +91,42 @@ describe("MessageHandler", () => {
   let replyLogger: IReplyLogger;
   let articlePostService: ArticlePostService;
   let componentsV2Builder: ComponentsV2Builder;
+  let isUserBanned: ReturnType<typeof vi.fn>;
+  let refreshIfRequested: ReturnType<typeof vi.fn>;
   let handler: MessageHandler;
 
+  /** 返信の組み立てと送信は本物を使い、外部とのやり取りだけをモックにする */
+  const createHandler = (
+    channelConfigService = {
+      isChannelAllowed: vi.fn().mockResolvedValue(true),
+      getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
+      getEmbedVersion: vi.fn().mockResolvedValue("v2"),
+    } as unknown as ChannelConfigService,
+  ): MessageHandler => {
+    const videoAttachments = new VideoAttachments(mediaHandler, fileManager, videoDownloader, "/tmp");
+    return new MessageHandler({
+      processor,
+      twitterAdapter,
+      replySender: new TweetReplySender({
+        replyLogger,
+        channelConfigService,
+        embedBuilder,
+        componentsV2Builder,
+        mediaHandler,
+        videoAttachments,
+        spoilerReply: new SpoilerReply(videoAttachments),
+      }),
+      channelConfigService,
+      banService: { isUserBanned } as unknown as BanService,
+      articlePostService,
+      guildHandler: { refreshIfRequested } as unknown as GuildHandler,
+    });
+  };
+
   beforeEach(() => {
+    isUserBanned = vi.fn().mockResolvedValue(false);
+    refreshIfRequested = vi.fn().mockResolvedValue(undefined);
+
     processor = {
       extractUrls: vi
         .fn()
@@ -138,20 +176,7 @@ describe("MessageHandler", () => {
       remember: vi.fn().mockResolvedValue(undefined),
     } as unknown as ArticlePostService;
 
-    handler = new MessageHandler(
-      processor,
-      twitterAdapter,
-      embedBuilder,
-      componentsV2Builder,
-      mediaHandler,
-      fileManager,
-      videoDownloader,
-      replyLogger,
-      "/tmp",
-      undefined,
-      undefined,
-      articlePostService,
-    );
+    handler = createHandler();
   });
 
   describe("handleMessage - 無視すべきメッセージ", () => {
@@ -188,24 +213,76 @@ describe("MessageHandler", () => {
     });
   });
 
+  describe("handleMessage - BAN とチャンネル一覧の更新", () => {
+    it("BAN 済みのユーザーのメッセージは処理しない", async () => {
+      isUserBanned.mockResolvedValue(true);
+
+      await handler.handleMessage(createMockClient(), createMockMessage({ guild: { id: "guild-id" } }));
+
+      expect(isUserBanned).toHaveBeenCalledWith("user-id");
+      expect(refreshIfRequested).not.toHaveBeenCalled();
+      expect(twitterAdapter.fetchTweet).not.toHaveBeenCalled();
+    });
+
+    it("URL の無いメッセージでも、チャンネル一覧の更新要求を確認する", async () => {
+      vi.mocked(processor.extractUrls).mockReturnValue([]);
+      const guild = { id: "guild-id" };
+
+      await handler.handleMessage(createMockClient(), createMockMessage({ guild }));
+
+      expect(refreshIfRequested).toHaveBeenCalledWith(guild);
+    });
+  });
+
+  describe("handleMessage - 複数の URL", () => {
+    const urls = [1, 2, 3, 4].map((n) => `https://x.com/user/status/${n}00`);
+
+    beforeEach(() => {
+      vi.mocked(processor.extractUrls).mockReturnValue(urls);
+      vi.mocked(processor.categorizeBySpoiler).mockReturnValue({ normal: urls, spoiler: [] });
+    });
+
+    it("上限までを処理し、無視した件数を知らせて約10秒後に消す", async () => {
+      vi.useFakeTimers();
+      const deleteNotice = vi.fn().mockRejectedValue(new Error("Unknown Message"));
+      const message = createMockMessage({
+        reply: vi.fn().mockResolvedValue({ id: "reply-msg-id", delete: deleteNotice }),
+      });
+
+      await handler.handleMessage(createMockClient(), message);
+
+      expect(vi.mocked(twitterAdapter.fetchTweet).mock.calls.flat()).toEqual(urls.slice(0, 3));
+      expect(message.reply).toHaveBeenLastCalledWith(
+        expect.objectContaining({ content: "4件のうち1件は上限超過のため無視しました。" }),
+      );
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(deleteNotice).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1); // 削除に失敗しても例外にならない
+      expect(deleteNotice).toHaveBeenCalledOnce();
+      vi.useRealTimers();
+    });
+
+    it("1件で例外が起きても、知らせたうえで残りを処理する", async () => {
+      vi.mocked(twitterAdapter.fetchTweet).mockRejectedValueOnce(new Error("boom"));
+      const message = createMockMessage();
+
+      await handler.handleMessage(createMockClient(), message);
+
+      expect(message.reply).toHaveBeenCalledWith(
+        expect.objectContaining({ content: "ツイートの処理中にエラーが発生しました。" }),
+      );
+      expect(twitterAdapter.fetchTweet).toHaveBeenCalledTimes(3);
+      expect(message.suppressEmbeds).toHaveBeenCalledWith(true);
+    });
+  });
+
   describe("handleMessage - チャンネル設定チェック", () => {
     it("channelConfigService が不許可を返す場合 URL を処理しない", async () => {
       const channelConfigService = {
         isChannelAllowed: vi.fn().mockResolvedValue(false),
       } as unknown as ChannelConfigService;
 
-      const handlerWithConfig = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        channelConfigService,
-      );
+      const handlerWithConfig = createHandler(channelConfigService);
 
       const client = createMockClient();
       const message = createMockMessage();
@@ -225,18 +302,7 @@ describe("MessageHandler", () => {
         getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
       } as unknown as ChannelConfigService;
 
-      const handlerWithConfig = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        channelConfigService,
-      );
+      const handlerWithConfig = createHandler(channelConfigService);
 
       const client = createMockClient();
       const message = createMockMessage();
@@ -254,18 +320,7 @@ describe("MessageHandler", () => {
         getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
       } as unknown as ChannelConfigService;
 
-      const handlerWithConfig = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        channelConfigService,
-      );
+      const handlerWithConfig = createHandler(channelConfigService);
 
       const client = createMockClient();
       const message = createMockMessage({ guildId: null });
@@ -385,24 +440,11 @@ describe("MessageHandler", () => {
         reply: vi.fn().mockResolvedValue(replyMessage),
       });
 
-      handler = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        {
+      handler = createHandler({
           isChannelAllowed: vi.fn().mockResolvedValue(true),
           getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
           getEmbedVersion: vi.fn().mockResolvedValue("v1"),
-        } as unknown as ChannelConfigService,
-        undefined,
-        articlePostService,
-      );
+        } as unknown as ChannelConfigService);
 
       return { message, replyMessage };
     };
@@ -504,20 +546,7 @@ describe("MessageHandler", () => {
         getEmbedVersion: vi.fn().mockResolvedValue(embedVersion),
       } as unknown as ChannelConfigService;
 
-      const h = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        configService,
-        undefined,
-        articlePostService,
-      );
+      const h = createHandler(configService);
 
       return { handler: h, message, replyMessage, configService };
     };
@@ -591,20 +620,7 @@ describe("MessageHandler", () => {
         spoiler: ["https://x.com/user/status/123456789"],
       });
 
-      const h = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        configService,
-        undefined,
-        articlePostService,
-      );
+      const h = createHandler(configService);
 
       return { handler: h, message, replyMessage };
     };
@@ -616,6 +632,8 @@ describe("MessageHandler", () => {
 
       const payload = vi.mocked(message.reply).mock.calls[0][0] as Record<string, unknown>;
       expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
+      const [container] = payload.components as ContainerBuilder[];
+      expect(container.toJSON().spoiler).toBe(true);
       // v1 のボタン方式で使う collector は張らない
       expect(replyMessage.createMessageComponentCollector).not.toHaveBeenCalled();
     });
@@ -639,24 +657,11 @@ describe("MessageHandler", () => {
       vi.mocked(mediaHandler.filterBySize).mockResolvedValue({ downloadable: [video], tooLarge: [] });
       vi.mocked(videoDownloader.download).mockRejectedValue(new Error("network error"));
 
-      const h = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        {
+      const h = createHandler({
           isChannelAllowed: vi.fn().mockResolvedValue(true),
           getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
           getEmbedVersion: vi.fn().mockResolvedValue("v1"),
-        } as unknown as ChannelConfigService,
-        undefined,
-        articlePostService,
-      );
+        } as unknown as ChannelConfigService);
 
       await h.handleMessage(createMockClient(), message);
 
@@ -681,24 +686,11 @@ describe("MessageHandler", () => {
       const video = { url: "https://video.twimg.com/a/b.mp4", thumbnailUrl: "https://v/t.jpg", type: "video" as const };
       vi.mocked(twitterAdapter.fetchTweet).mockResolvedValue(createMockTweet({ media: [video] }));
 
-      const h = new MessageHandler(
-        processor,
-        twitterAdapter,
-        embedBuilder,
-        componentsV2Builder,
-        mediaHandler,
-        fileManager,
-        videoDownloader,
-        replyLogger,
-        "/tmp",
-        {
+      const h = createHandler({
           isChannelAllowed: vi.fn().mockResolvedValue(true),
           getMaxUrlsPerMessage: vi.fn().mockResolvedValue(3),
           getEmbedVersion: vi.fn().mockResolvedValue("v2"),
-        } as unknown as ChannelConfigService,
-        undefined,
-        articlePostService,
-      );
+        } as unknown as ChannelConfigService);
 
       return { handler: h, message, video };
     };
