@@ -6,9 +6,12 @@ import { createMockTweet } from "../../../fixtures/mock-tweets.js";
 
 const builder = new ComponentsV2Builder();
 
-/** Container の JSON から指定種別のコンポーネントを集める */
-const componentsOf = (json: ReturnType<ReturnType<ComponentsV2Builder["build"]>["toJSON"]>, type: ComponentType) =>
-  (json.components ?? []).filter((c) => c.type === type);
+type ContainerJson = ReturnType<ReturnType<ComponentsV2Builder["build"]>["toJSON"]>;
+type ChildJson = ContainerJson["components"][number];
+
+/** Container の JSON から指定種別のコンポーネントを集める。戻り値の型も指定種別に絞る */
+const componentsOf = <T extends ComponentType>(json: ContainerJson, type: T) =>
+  (json.components ?? []).filter((c): c is Extract<ChildJson, { type: T }> => c.type === type);
 
 const buildJson = (input: Parameters<ComponentsV2Builder["build"]>[0]) => builder.build(input).toJSON();
 
@@ -95,9 +98,7 @@ describe("ComponentsV2Builder", () => {
 
       /** ギャラリーごとのアイテムURLを順に取り出す */
       const galleryUrls = (json: ReturnType<typeof buildJson>) =>
-        componentsOf(json, ComponentType.MediaGallery).map((g) =>
-          ("items" in g ? g.items : []).map((item) => item.media.url)
-        );
+        componentsOf(json, ComponentType.MediaGallery).map((g) => g.items.map((item) => item.media.url));
 
       // 10件のギャラリーは先頭1枚だけが大きく描画されるため、10件ずつには分けない。
       // 上に2列の見出し（2件 or 2×2の4件）、下に3列の一覧（3×2の6件 / 3×3の9件）を並べる。
@@ -156,8 +157,7 @@ describe("ComponentsV2Builder", () => {
         const json = buildJson({ tweet: createMockTweet({ media: photos(20) }), spoiler: true });
 
         for (const gallery of componentsOf(json, ComponentType.MediaGallery)) {
-          const items = "items" in gallery ? gallery.items : [];
-          expect(items.every((item) => item.spoiler === true)).toBe(true);
+          expect(gallery.items.every((item) => item.spoiler === true)).toBe(true);
         }
       });
     });
