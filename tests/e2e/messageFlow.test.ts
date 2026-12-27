@@ -83,6 +83,7 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
     const app = createApp({
       redis,
       client,
+      version: "0.0.0-e2e",
       ownerUserId: "owner-id",
       fallbackPolicies: policies,
       replyLogTtlSeconds: 86400,
