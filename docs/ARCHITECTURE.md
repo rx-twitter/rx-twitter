@@ -51,7 +51,6 @@ src/
 │   ├── models/                      # Tweet、お知らせ、BAN、ギルド、返信ログの型
 │   └── services/
 │       ├── TweetProcessor.ts        # URL 抽出・スポイラー判定
-│       ├── MediaHandler.ts          # メディア分類・フィルタリング
 │       ├── ChannelConfigService.ts  # チャンネル許可判定・フォールバック
 │       ├── ArticlePostService.ts    # 記事と共有元ポストの対応
 │       ├── BanService.ts            # ユーザーとギルドの BAN
@@ -60,10 +59,7 @@ src/
 │   ├── discord/
 │   │   ├── MessageHandler.ts        # メッセージの受付と進行
 │   │   ├── TweetReplySender.ts      # 返信の送信と記録
-│   │   ├── SpoilerReply.ts          # v1 のスポイラーのボタン
-│   │   ├── VideoAttachments.ts      # v1 で添付する動画の準備と後始末
-│   │   ├── ComponentsV2Builder.ts   # v2 の表示の組み立て
-│   │   ├── EmbedBuilder.ts          # v1 の Embed の組み立て
+│   │   ├── ComponentsV2Builder.ts   # 返信の表示の組み立て
 │   │   ├── TranslationInteractionHandler.ts  # 翻訳ボタンと言語メニュー
 │   │   ├── MessageDeleteHandler.ts  # 元メッセージの削除に合わせた返信の削除
 │   │   ├── GuildHandler.ts          # 参加・退出とチャンネル一覧の更新
@@ -85,13 +81,9 @@ src/
 │   │   └── Redis*.ts                # ギルド、BAN、記事、お知らせ、返信ログ
 │   ├── stream/
 │   │   └── AnnouncementStreamConsumer.ts    # お知らせの受信（Redis Streams）
-│   ├── http/
-│   │   ├── HttpClient.ts            # ファイルサイズの取得
-│   │   ├── VideoDownloader.ts       # 動画ダウンロード
-│   │   ├── HealthServer.ts          # ヘルスチェック
-│   │   └── orvalFetch.ts            # 生成した API クライアントの通信
-│   └── filesystem/
-│       └── FileManager.ts           # ファイル操作
+│   └── http/
+│       ├── HealthServer.ts          # ヘルスチェック
+│       └── orvalFetch.ts            # 生成した API クライアントの通信
 ├── fxtwitter/                        # FxTwitter API クライアント（型とスキーマは自動生成）
 ├── vxtwitter/                        # vxTwitter API クライアント（型とスキーマは自動生成）
 └── utils/
@@ -119,7 +111,6 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 | ---------------------- | ------------------------------------------------ |
 | `Tweet`                | ツイートの統一モデル（外部 API の差異を吸収）    |
 | `TweetProcessor`       | URL 抽出、スポイラー判定                         |
-| `MediaHandler`         | メディアのフィルタリング・分類                   |
 | `ChannelConfigService` | チャンネル許可判定、Redis 障害時のフォールバック |
 
 `ChannelConfigService` は `IChannelConfigRepository` の `getConfig` だけに依存し、Redis の実装詳細を知りません。
@@ -133,8 +124,8 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 | クラス                                    | 役割                                         |
 | ----------------------------------------- | -------------------------------------------- |
 | `MessageHandler`                          | 受付の判定 → URL 抽出 → ツイート取得の進行   |
-| `TweetReplySender`                        | ギルドの設定に応じた返信の送信と記録         |
-| `ComponentsV2Builder` / `DiscordEmbedBuilder` | v2 / v1 の表示の組み立て                 |
+| `TweetReplySender`                        | 返信の送信と記録                             |
+| `ComponentsV2Builder`                     | 返信の表示の組み立て（Components v2）        |
 | `GuildHandler`                            | 参加・退出と、Dashboard に見せるチャンネル一覧 |
 
 #### Twitter Adapter
@@ -154,9 +145,6 @@ Bot と Dashboard の間で共有する型定義・インターフェース・�
 | ------------------------------ | ------------------------------------------------------------------ |
 | `RedisChannelConfigRepository` | チャンネル設定の取得。LRU キャッシュ + Pub/Sub                     |
 | `RedisReplyLogger`             | リプライ記録の Redis 実装                                          |
-| `HttpClient`                   | ファイルサイズの取得                                               |
-| `VideoDownloader`              | 動画ダウンロード                                                   |
-| `FileManager`                  | ファイルシステム操作                                               |
 
 ## 依存関係のルール
 

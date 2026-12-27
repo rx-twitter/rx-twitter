@@ -12,7 +12,7 @@ E2E の値打ちは、この線引きで決まる。
 
 | | 対象 |
 | --- | --- |
-| **本物** | `TweetProcessor`、`TwitterAdapter`（Vx→Fx のフォールバック含む）、`ComponentsV2Builder`、`DiscordEmbedBuilder`、`ChannelConfigService`、`MediaHandler`、Redis |
+| **本物** | `TweetProcessor`、`TwitterAdapter`（Vx→Fx のフォールバック含む）、`ComponentsV2Builder`、`ChannelConfigService`、Redis |
 | **偽物** | Discord（`Message` / `Client`）、`fetch`（外部 Twitter API） |
 
 差し替えるのは**外周の 2 箇所だけ**。内側は本番と同じ実装が動く。

@@ -1,6 +1,6 @@
 # ADR 0004: スポイラーボタンはメッセージ単位のcollectorで待ち受ける
 
-- Status: Accepted
+- Status: Superseded by ADR 0012（v1 の廃止に伴い、ボタンを廃止）
 - Date: 2026-07-31
 - Issue: #550
 

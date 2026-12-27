@@ -1,7 +1,5 @@
-import path from "node:path";
-
 import type { GuildConfig } from "@rx-twitter/shared";
-import { ContainerBuilder } from "discord.js";
+import { ContainerBuilder, MessageFlags } from "discord.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#/utils/logger.js", () => ({
@@ -27,7 +25,7 @@ import { stubTwitterApi, vxStatus } from "./twitterApiStub.js";
  * ここでは Core / Adapter を本物のまま組み、外側の 2 箇所だけを差し替える。
  *
  *   本物: TweetProcessor / TwitterAdapter(Vx→Fx) / ComponentsV2Builder /
- *         DiscordEmbedBuilder / ChannelConfigService / Redis
+ *         ChannelConfigService / Redis
  *   偽物: Discord（Message・Client）と fetch（外部 Twitter API）
  *
  * 依存グラフは本番と同じ createApp（src/composition.ts）で組む。そのため配線の
@@ -50,7 +48,10 @@ const generateTestGuildId = (): string => `e2e-${Date.now()}-${Math.random().toS
 const policies: FallbackPolicies = { redisDown: "deny", configNotFound: "deny" };
 
 /** ギルド設定を実 Redis へ書く。Repository と同じ接続を使う */
-const seedGuildConfig = async (guildId: string, overrides: Partial<GuildConfig> = {}): Promise<void> => {
+const seedGuildConfig = async (
+  guildId: string,
+  overrides: Partial<GuildConfig> & Record<string, unknown> = {},
+): Promise<void> => {
   const config: GuildConfig = {
     guildId,
     allowAllChannels: true,
@@ -87,7 +88,6 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
       ownerUserId: "owner-id",
       fallbackPolicies: policies,
       replyLogTtlSeconds: 86400,
-      tmpDir: path.join("/tmp", "twitterrx-e2e"),
     });
     handler = app.messageHandler;
     channelConfigRepository = app.channelConfigRepository;
@@ -127,6 +127,19 @@ describe.skipIf(!RUN)("Bot メッセージフロー (e2e, real Redis)", () => {
 
       // 展開できたので元メッセージの埋め込みは抑制される
       expect(fake.wasSuppressed()).toBe(true);
+    });
+
+    it("廃止した v1 が設定に残っていても Components v2 で返す", async () => {
+      await seedGuildConfig(testGuildId, { embedVersion: "v1" });
+      stubTwitterApi({
+        vx: { kind: "json", body: vxStatus({ text: "これはテスト投稿です" }) },
+        fx: { kind: "status", status: 500 },
+      });
+
+      const fake = createFakeMessage({ content: TWEET_URL, guildId: testGuildId });
+      await handler.handleMessage(client, fake.message);
+
+      expect(fake.replies).toEqual([expect.objectContaining({ flags: MessageFlags.IsComponentsV2 })]);
     });
 
     it("ツイート URL が無いメッセージには何も返さない", async () => {
