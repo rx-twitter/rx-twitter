@@ -10,7 +10,10 @@ import { MessageDeleteHandler } from "#/adapters/discord/MessageDeleteHandler.js
 import { MessageHandler } from "#/adapters/discord/MessageHandler.js";
 import { OwnerCommandHandler } from "#/adapters/discord/OwnerCommandHandler.js";
 import { PresenceUpdater } from "#/adapters/discord/PresenceUpdater.js";
+import { SpoilerReply } from "#/adapters/discord/SpoilerReply.js";
 import { TranslationInteractionHandler } from "#/adapters/discord/TranslationInteractionHandler.js";
+import { TweetReplySender } from "#/adapters/discord/TweetReplySender.js";
+import { VideoAttachments } from "#/adapters/discord/VideoAttachments.js";
 import { FxTwitterAdapter } from "#/adapters/twitter/FxTwitterAdapter.js";
 import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
 import { VxTwitterAdapter } from "#/adapters/twitter/VxTwitterAdapter.js";
@@ -92,22 +95,31 @@ export const createApp = (deps: AppDependencies) => {
 
   const { twitterAdapter, translationAdapter } = createTwitterAdapters();
 
-  const messageHandler = new MessageHandler(
-    new TweetProcessor(),
-    twitterAdapter,
-    new DiscordEmbedBuilder(),
-    new ComponentsV2Builder(),
-    new MediaHandler(new HttpClient()),
+  const mediaHandler = new MediaHandler(new HttpClient());
+  const videoAttachments = new VideoAttachments(
+    mediaHandler,
     new FileManager(),
     new VideoDownloader(),
-    replyLogger,
     deps.tmpDir,
+    deps.mediaSizeCap
+  );
+  const messageHandler = new MessageHandler({
+    processor: new TweetProcessor(),
+    twitterAdapter,
+    replySender: new TweetReplySender({
+      replyLogger,
+      channelConfigService,
+      embedBuilder: new DiscordEmbedBuilder(),
+      componentsV2Builder: new ComponentsV2Builder(),
+      mediaHandler,
+      videoAttachments,
+      spoilerReply: new SpoilerReply(videoAttachments),
+    }),
     channelConfigService,
     banService,
     articlePostService,
-    deps.mediaSizeCap,
-    guildHandler
-  );
+    guildHandler,
+  });
 
   return {
     announcementConsumer: new AnnouncementStreamConsumer(

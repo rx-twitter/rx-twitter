@@ -1,12 +1,11 @@
 import fs from "node:fs/promises";
 
-import { IFileManager } from "#/adapters/discord/MessageHandler.js";
 import logger from "#/utils/logger.js";
 
 /**
  * ファイルシステム操作を担当
  */
-export class FileManager implements IFileManager {
+export class FileManager {
   /**
    * 指定パスにディレクトリを作成
    * @param dirPath ディレクトリパス

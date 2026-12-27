@@ -2,13 +2,12 @@ import { createWriteStream } from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
 
-import { IVideoDownloader } from "#/adapters/discord/MessageHandler.js";
 import logger from "#/utils/logger.js";
 
 /**
  * 動画ダウンロードを担当
  */
-export class VideoDownloader implements IVideoDownloader {
+export class VideoDownloader {
   /**
    * 動画をダウンロード
    * @param url ダウンロードURL
