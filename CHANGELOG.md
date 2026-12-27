@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.0.0](https://github.com/rx-twitter/rx-twitter/compare/v3.2.1...v4.0.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* v1 の表示を選べなくなる。media_max_file_size は無視される。
+
+### Bug Fixes
+
+* 設定の購読が再接続後に戻らず、終了時に残る問題を修正 ([728c98e](https://github.com/rx-twitter/rx-twitter/commit/728c98e21c5e1e3722f2ba55cb03efa199cfdd01))
+* 設定の購読が再接続後に戻らず、終了時に残る問題を修正 ([cdddc56](https://github.com/rx-twitter/rx-twitter/commit/cdddc56419ea31bca9746de1228b8187a1967487)), refs [#690](https://github.com/rx-twitter/rx-twitter/issues/690) [#716](https://github.com/rx-twitter/rx-twitter/issues/716)
+
+
+### Code Refactoring
+
+* v1（Embed）の表示を廃止し、Components v2 だけにする ([1106c37](https://github.com/rx-twitter/rx-twitter/commit/1106c3718c1e12775dee884af80846cf8983d34d)), refs [#739](https://github.com/rx-twitter/rx-twitter/issues/739)
+
 ## [3.2.1](https://github.com/rx-twitter/rx-twitter/compare/v3.2.0...v3.2.1) (2026-12-26)
 
 
