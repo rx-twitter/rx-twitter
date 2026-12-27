@@ -115,11 +115,7 @@ export class RedisChannelConfigRepository implements Pick<IChannelConfigReposito
 
       // 全キャッシュエントリのバージョンを再検証
       for (const [guildId] of this.cache) {
-        try {
-          await this.revalidateConfig(guildId);
-        } catch (err) {
-          logger.error(`[ConfigRepo] Failed to revalidate ${guildId} in degraded mode:`, err);
-        }
+        await this.revalidateConfig(guildId);
       }
     }, this.degradedModeCheckIntervalMs);
   }
@@ -173,7 +169,7 @@ export class RedisChannelConfigRepository implements Pick<IChannelConfigReposito
   }
 
   /**
-   * バージョンベースの再検証
+   * バージョンベースの再検証。Redis に届かないときは今のキャッシュを使い続ける
    */
   private async revalidateConfig(guildId: string): Promise<void> {
     const cached = this.cache.get(guildId);
@@ -241,9 +237,7 @@ export class RedisChannelConfigRepository implements Pick<IChannelConfigReposito
     const cached = this.cache.get(guildId);
     if (cached) {
       // 再検証が必要か確認（非同期で実行）
-      this.revalidateConfig(guildId).catch((err) => {
-        logger.error(`[ConfigRepo] Failed to revalidate ${guildId}:`, err);
-      });
+      void this.revalidateConfig(guildId);
 
       return { kind: "found", data: cached.config };
     }
