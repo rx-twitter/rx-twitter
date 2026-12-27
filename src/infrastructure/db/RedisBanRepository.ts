@@ -80,19 +80,4 @@ export class RedisBanRepository implements IBanRepository {
 
     return entries.filter((e: BanEntry | null): e is BanEntry => e !== null);
   }
-
-  /**
-   * 1件の BAN 情報を取得する
-   */
-  async getBan(targetId: string, targetType: BanTargetType): Promise<BanEntry | null> {
-    const json = await redis.get(metaKey(targetId, targetType));
-    if (!json) return null;
-
-    try {
-      return JSON.parse(json) as BanEntry;
-    } catch {
-      logger.error(`[BanRepo] Failed to parse ban entry for ${targetType} ${targetId}`);
-      return null;
-    }
-  }
 }

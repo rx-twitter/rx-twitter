@@ -100,11 +100,4 @@ export class BanService {
   async listBans(targetType?: BanTargetType): Promise<BanEntry[]> {
     return this.repository.listBans(targetType);
   }
-
-  /**
-   * 1件の BAN 情報を取得する
-   */
-  async getBan(targetId: string, targetType: BanTargetType): Promise<BanEntry | null> {
-    return this.repository.getBan(targetId, targetType);
-  }
 }

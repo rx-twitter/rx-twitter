@@ -43,7 +43,6 @@ const SPOILER_BUTTON_LABEL = "ネタバレを見る";
 const SPOILER_BUTTON_EXPIRED_LABEL = "表示期限が切れました";
 
 export interface IFileManager {
-  createTempDirectory(): Promise<string>;
   createDirectory(dirPath: string): Promise<string>;
   removeTempDirectory(dir: string): Promise<void>;
   listFiles(dir: string): Promise<string[]>;

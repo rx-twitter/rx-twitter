@@ -96,7 +96,7 @@ const tmpDir = path.join(path.dirname(ROOT_DIR), "tmp");
 
 // Infrastructure層
 const httpClient = new HttpClient();
-const fileManager = new FileManager(tmpDir);
+const fileManager = new FileManager();
 const videoDownloader = new VideoDownloader();
 const replyLogger = new RedisReplyLogger();
 const articlePostRepository = new RedisArticlePostRepository();

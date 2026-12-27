@@ -153,34 +153,4 @@ describe("RedisBanRepository", () => {
       expect(result[0].targetId).toBe("user-1");
     });
   });
-
-  describe("getBan", () => {
-    it("存在するエントリを返す（ユーザー）", async () => {
-      const entry = makeUserEntry();
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(entry));
-
-      const result = await repo.getBan("user-1", "user");
-
-      expect(result).toEqual(entry);
-      expect(redis.get).toHaveBeenCalledWith("app:ban:user:user-1");
-    });
-
-    it("存在するエントリを返す（サーバー）", async () => {
-      const entry = makeGuildEntry();
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(entry));
-
-      const result = await repo.getBan("guild-1", "guild");
-
-      expect(result).toEqual(entry);
-      expect(redis.get).toHaveBeenCalledWith("app:ban:guild:guild-1");
-    });
-
-    it("存在しない場合 null を返す", async () => {
-      vi.mocked(redis.get).mockResolvedValue(null);
-
-      const result = await repo.getBan("user-999", "user");
-
-      expect(result).toBeNull();
-    });
-  });
 });

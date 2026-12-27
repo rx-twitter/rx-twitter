@@ -23,7 +23,6 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private readonly degradedModeCheckIntervalMs: number = 30 * 1000; // 30秒
   private subscriber: typeof redis | null = null;
   private isSubscribed: boolean = false;
-  private healthCheckTimer: NodeJS.Timeout | null = null;
   private degradedModeTimer: NodeJS.Timeout | null = null;
 
   constructor() {
@@ -51,18 +50,6 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
       return true;
     } catch (err) {
       logger.error("[ConfigRepo] Health check failed:", err);
-      return false;
-    }
-  }
-
-  /**
-   * P0: Redis健全性チェック
-   */
-  async isRedisHealthy(): Promise<boolean> {
-    try {
-      const pong = await redis.ping();
-      return pong === "PONG";
-    } catch {
       return false;
     }
   }
@@ -309,10 +296,6 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
    * Graceful shutdown
    */
   async shutdown(): Promise<void> {
-    if (this.healthCheckTimer) {
-      clearInterval(this.healthCheckTimer);
-    }
-
     if (this.degradedModeTimer) {
       clearInterval(this.degradedModeTimer);
     }

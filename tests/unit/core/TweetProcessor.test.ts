@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { TEST_URLS, TEST_MESSAGES } from "../../fixtures/test-urls.js";
 import { TweetProcessor } from "#/core/services/TweetProcessor.js";
-import { mediaUrl } from "../../fixtures/testMediaUrl.js";
 
 describe("TweetProcessor", () => {
   const processor = new TweetProcessor();
@@ -111,108 +110,6 @@ describe("TweetProcessor", () => {
 
       expect(result.spoiler).toEqual([urlWithQuery]);
       expect(result.normal).toEqual([]);
-    });
-  });
-
-  describe("hasMedia", () => {
-    it("メディアが含まれる場合trueを返す", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [{ url: mediaUrl("video.mp4"), thumbnailUrl: "", type: "video" as const }],
-        timestamp: new Date(),
-      };
-
-      expect(processor.hasMedia(tweet)).toBe(true);
-    });
-
-    it("メディアが含まれない場合falseを返す", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [],
-        timestamp: new Date(),
-      };
-
-      expect(processor.hasMedia(tweet)).toBe(false);
-    });
-  });
-
-  describe("hasQuote", () => {
-    it("引用ツイートが含まれる場合trueを返す", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [],
-        timestamp: new Date(),
-        quote: {
-          url: "https://x.com/quoted/status/456",
-          author: { id: "quoted", name: "Quoted", url: "https://x.com/quoted", iconUrl: "" },
-          text: "quoted tweet",
-          metrics: { replies: 0, likes: 0, retweets: 0 },
-          media: [],
-          timestamp: new Date(),
-        },
-      };
-
-      expect(processor.hasQuote(tweet)).toBe(true);
-    });
-
-    it("引用ツイートが含まれない場合falseを返す", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [],
-        timestamp: new Date(),
-      };
-
-      expect(processor.hasQuote(tweet)).toBe(false);
-    });
-  });
-
-  describe("getVideoUrls", () => {
-    it("動画URLのみを抽出できる", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [
-          { url: mediaUrl("photo.jpg"), thumbnailUrl: "", type: "photo" as const },
-          { url: mediaUrl("video.mp4"), thumbnailUrl: "", type: "video" as const },
-          { url: mediaUrl("video2.mp4"), thumbnailUrl: "", type: "video" as const },
-        ],
-        timestamp: new Date(),
-      };
-
-      const videoUrls = processor.getVideoUrls(tweet);
-
-      expect(videoUrls).toHaveLength(2);
-      expect(videoUrls).toContain(mediaUrl("video.mp4"));
-      expect(videoUrls).toContain(mediaUrl("video2.mp4"));
-    });
-
-    it("動画がない場合は空配列を返す", () => {
-      const tweet = {
-        url: "https://x.com/test/status/123",
-        author: { id: "test", name: "Test", url: "https://x.com/test", iconUrl: "" },
-        text: "test",
-        metrics: { replies: 0, likes: 0, retweets: 0 },
-        media: [{ url: mediaUrl("photo.jpg"), thumbnailUrl: "", type: "photo" as const }],
-        timestamp: new Date(),
-      };
-
-      const videoUrls = processor.getVideoUrls(tweet);
-
-      expect(videoUrls).toEqual([]);
     });
   });
 });

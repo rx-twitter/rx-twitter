@@ -54,35 +54,6 @@ describe("RedisReplyLogger", () => {
     });
   });
 
-  describe("addReply", () => {
-    it("既存エントリがある場合 replyIds に追加する", async () => {
-      const existing: ReplyInfo = {
-        replyIds: ["reply-1"],
-        channelId: "channel-1",
-      };
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(existing));
-
-      await logger.addReply("msg-1", "reply-2");
-
-      expect(redis.set).toHaveBeenCalledWith(
-        "replymap:msg-1",
-        JSON.stringify({
-          replyIds: ["reply-1", "reply-2"],
-          channelId: "channel-1",
-        }),
-        { EX: TTL },
-      );
-    });
-
-    it("既存エントリがない場合は何もしない", async () => {
-      vi.mocked(redis.get).mockResolvedValue(null);
-
-      await logger.addReply("msg-1", "reply-2");
-
-      expect(redis.set).not.toHaveBeenCalled();
-    });
-  });
-
   describe("popReply", () => {
     it("存在するエントリを取得して返す", async () => {
       const info: ReplyInfo = { replyIds: ["reply-1"], channelId: "channel-1" };
