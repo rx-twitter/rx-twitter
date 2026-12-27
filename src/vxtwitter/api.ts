@@ -87,15 +87,13 @@ export class VxTwitterApi {
         return undefined;
       }
 
-      if (process.env.NODE_ENV !== "test") {
-        logger.error("VxTwitterApi: API request failed", {
-          url,
-          status: e instanceof HttpResponseError ? e.status : undefined,
-          message: e instanceof Error ? e.message : String(e),
-          stack: e instanceof Error ? e.stack : undefined,
-          duration: `${duration}ms`,
-        });
-      }
+      logger.error("VxTwitterApi: API request failed", {
+        url,
+        status: e instanceof HttpResponseError ? e.status : undefined,
+        message: e instanceof Error ? e.message : String(e),
+        stack: e instanceof Error ? e.stack : undefined,
+        duration: `${duration}ms`,
+      });
       return undefined;
     }
   }

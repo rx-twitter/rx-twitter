@@ -11,7 +11,7 @@ vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
+import { createRedisClient } from "#/infrastructure/db/redisClient.js";
 import { RedisAnnouncementRepository } from "#/infrastructure/db/RedisAnnouncementRepository.js";
 import { AnnouncementStreamConsumer } from "#/infrastructure/stream/AnnouncementStreamConsumer.js";
 
@@ -23,6 +23,8 @@ import { AnnouncementStreamConsumer } from "#/infrastructure/stream/Announcement
  *     npx vitest run tests/integration/announcement-stream.test.ts
  */
 const RUN = process.env.RUN_REDIS_INTEGRATION === "1";
+
+const redis = createRedisClient(process.env.REDIS_URL || "redis://localhost:6379");
 
 const waitForAsync = async (
   cond: () => Promise<boolean>,
@@ -75,10 +77,11 @@ describe.skipIf(!RUN)("AnnouncementStreamConsumer (integration, real Redis)", ()
     await resetStreams();
     const received: Announcement[] = [];
     const consumer = new AnnouncementStreamConsumer(
+      redis,
       async (a) => {
         received.push(a);
       },
-      new RedisAnnouncementRepository(),
+      new RedisAnnouncementRepository(redis),
       fastOptions("int-ok")
     );
     await consumer.start();
@@ -99,11 +102,12 @@ describe.skipIf(!RUN)("AnnouncementStreamConsumer (integration, real Redis)", ()
     await resetStreams();
     let calls = 0;
     const consumer = new AnnouncementStreamConsumer(
+      redis,
       async () => {
         calls++;
         if (calls === 1) throw new Error("transient failure");
       },
-      new RedisAnnouncementRepository(),
+      new RedisAnnouncementRepository(redis),
       fastOptions("int-retry")
     );
     await consumer.start();
@@ -125,10 +129,11 @@ describe.skipIf(!RUN)("AnnouncementStreamConsumer (integration, real Redis)", ()
     await resetStreams();
     const received: Announcement[] = [];
     const consumer = new AnnouncementStreamConsumer(
+      redis,
       async (a) => {
         received.push(a);
       },
-      new RedisAnnouncementRepository(),
+      new RedisAnnouncementRepository(redis),
       fastOptions("int-poison")
     );
     await consumer.start();
@@ -146,7 +151,7 @@ describe.skipIf(!RUN)("AnnouncementStreamConsumer (integration, real Redis)", ()
   });
 
   it("isDelivered / markDelivered が実 Redis で往復する", async () => {
-    const repo = new RedisAnnouncementRepository();
+    const repo = new RedisAnnouncementRepository(redis);
     const id = `int-deliver-${Date.now()}`;
 
     expect(await repo.isDelivered(id, "g1")).toBe(false);
@@ -157,7 +162,7 @@ describe.skipIf(!RUN)("AnnouncementStreamConsumer (integration, real Redis)", ()
   });
 
   it("incrementAttempts はインクリメントし、clearAttempts でリセットされる", async () => {
-    const repo = new RedisAnnouncementRepository();
+    const repo = new RedisAnnouncementRepository(redis);
     const sid = `int-attempts-${Date.now()}`;
 
     expect(await repo.incrementAttempts(sid)).toBe(1);

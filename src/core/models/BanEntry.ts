@@ -37,8 +37,6 @@ export interface IBanRepository {
   isBanned(targetId: string, targetType: BanTargetType): Promise<boolean>;
   /** 全 BAN エントリを取得する（targetType でフィルタ可能） */
   listBans(targetType?: BanTargetType): Promise<BanEntry[]>;
-  /** 1件の BAN 情報を取得する */
-  getBan(targetId: string, targetType: BanTargetType): Promise<BanEntry | null>;
 }
 
 /**

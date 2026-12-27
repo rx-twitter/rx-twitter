@@ -105,6 +105,17 @@ describe("VxTwitterApi", () => {
     expect(mockGetPostInformation).not.toHaveBeenCalled();
   });
 
+  it("通信エラーの内容を error で記録する", async () => {
+    mockGetPostInformation.mockRejectedValue(new Error("fetch failed"));
+
+    await api.getPostInformation("https://x.com/user/status/123");
+
+    expect(logger.error).toHaveBeenCalledWith(
+      "VxTwitterApi: API request failed",
+      expect.objectContaining({ message: "fetch failed" })
+    );
+  });
+
   it("通信エラー時は undefined を返す", async () => {
     mockGetPostInformation.mockRejectedValue(new Error("network error"));
 

@@ -66,13 +66,4 @@ export class MediaHandler {
   filterVideos(media: TweetMedia[]): TweetMedia[] {
     return media.filter((m) => this.isVideo(m));
   }
-
-  /**
-   * 画像メディアのみをフィルタリング
-   * @param media メディア配列
-   * @returns 画像のみの配列
-   */
-  filterPhotos(media: TweetMedia[]): TweetMedia[] {
-    return media.filter((m) => !this.isVideo(m));
-  }
 }

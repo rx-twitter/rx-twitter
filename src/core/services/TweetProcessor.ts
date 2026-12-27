@@ -1,5 +1,3 @@
-import type { Tweet } from "#/core/models/Tweet.js";
-
 const ARTICLE_URL_REGEX = /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/i\/article\/([0-9]+)/;
 
 /**
@@ -59,33 +57,6 @@ export class TweetProcessor {
     });
 
     return { spoiler, normal };
-  }
-
-  /**
-   * ツイートに引用が含まれるか判定
-   * @param tweet ツイートデータ
-   * @returns 引用があればtrue
-   */
-  hasQuote(tweet: Tweet): boolean {
-    return tweet.quote !== undefined;
-  }
-
-  /**
-   * ツイートにメディアが含まれるか判定
-   * @param tweet ツイートデータ
-   * @returns メディアがあればtrue
-   */
-  hasMedia(tweet: Tweet): boolean {
-    return tweet.media.length > 0;
-  }
-
-  /**
-   * 動画メディアのみをフィルタリング
-   * @param tweet ツイートデータ
-   * @returns 動画URL配列
-   */
-  getVideoUrls(tweet: Tweet): string[] {
-    return tweet.media.filter((media) => media.type === "video").map((media) => media.url);
   }
 }
 

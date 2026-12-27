@@ -7,7 +7,7 @@ vi.mock("#/utils/logger.js", () => ({
 }));
 
 import { ChannelConfigService, type FallbackPolicies } from "#/core/services/ChannelConfigService.js";
-import { redis } from "#/db/init.js";
+import { createRedisClient } from "#/infrastructure/db/redisClient.js";
 import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelConfigRepository.js";
 
 /**
@@ -22,6 +22,8 @@ import { RedisChannelConfigRepository } from "#/infrastructure/db/RedisChannelCo
  */
 const RUN = process.env.RUN_REDIS_INTEGRATION === "1";
 
+const redis = createRedisClient(process.env.REDIS_URL || "redis://localhost:6379");
+
 const configKey = (guildId: string): string => `app:guild:${guildId}:config`;
 
 /** テスト間でデータが混ざらないよう、ギルドごとに一意な ID を振る */
@@ -30,7 +32,7 @@ const generateTestGuildId = (): string => `test-${Date.now()}-${Math.random().to
 /**
  * テスト用のギルド設定を Redis へ書き込む
  *
- * Repository と同じ接続（@/db/init の redis）を使う。別クライアントで書くと
+ * Repository と同じ接続を使う。別クライアントで書くと
  * 「書いたのに読めない」状態を作り込むことになり、結合を検証できない。
  */
 const seedGuildConfig = async (guildId: string, overrides: Partial<GuildConfig> = {}): Promise<GuildConfig> => {
@@ -66,20 +68,19 @@ describe.skipIf(!RUN)("チャンネル設定 (integration, real Redis)", () => {
 
   beforeEach(async () => {
     testGuildId = generateTestGuildId();
-    // Repository は接続済みの redis を duplicate して Pub/Sub を張るため、接続後に生成する
-    repository = new RedisChannelConfigRepository();
-    // コンストラクタ内の購読初期化は非同期で、完了時に劣化モード監視のタイマーを張る。
-    // 完了前に shutdown するとそのタイマーが取り残されるため、購読成立を Redis 側で確認して待つ
-    await vi.waitFor(async () => {
-      const subscribers = await redis.pubSubNumSub("config:update");
-      expect(subscribers["config:update"]).toBeGreaterThanOrEqual(1);
-    });
+    repository = new RedisChannelConfigRepository(redis);
+    await repository.start();
   });
 
   afterEach(async () => {
     await repository.shutdown();
     await redis.del(configKey(testGuildId)).catch(() => undefined);
   });
+
+  const whitelistOf = async (repo: RedisChannelConfigRepository): Promise<string[] | undefined> => {
+    const result = await repo.getConfig(testGuildId);
+    return result.kind === "found" ? result.data.whitelistedChannelIds : undefined;
+  };
 
   describe("設定の取得", () => {
     it("設定が存在しない場合、not_found を返す", async () => {
@@ -99,24 +100,6 @@ describe.skipIf(!RUN)("チャンネル設定 (integration, real Redis)", () => {
       if (result.kind === "found") {
         expect(result.data.allowAllChannels).toBe(false);
         expect(result.data.whitelistedChannelIds).toEqual(["channel-1", "channel-2"]);
-      }
-    });
-
-    it("保存した設定を読み戻せる（saveConfig → getConfig）", async () => {
-      const config: GuildConfig = {
-        guildId: testGuildId,
-        allowAllChannels: true,
-        whitelistedChannelIds: [],
-        version: 3,
-        updatedAt: "2026-08-12T00:00:00.000Z",
-      };
-
-      await repository.saveConfig(config);
-      const result = await repository.getConfig(testGuildId);
-
-      expect(result.kind).toBe("found");
-      if (result.kind === "found") {
-        expect(result.data).toEqual(config);
       }
     });
 
@@ -165,26 +148,60 @@ describe.skipIf(!RUN)("チャンネル設定 (integration, real Redis)", () => {
   });
 
   describe("キャッシュ無効化", () => {
-    it("saveConfig 後は更新後の設定が読み出される", async () => {
-      await seedGuildConfig(testGuildId, { allowAllChannels: false, whitelistedChannelIds: ["old"] });
+    it("更新通知を受けると、更新後の設定が読み出される", async () => {
+      await seedGuildConfig(testGuildId, { whitelistedChannelIds: ["old"] });
+      expect(await whitelistOf(repository)).toEqual(["old"]); // キャッシュに載せる
 
-      // 一度読んでキャッシュに載せる
-      const before = await repository.getConfig(testGuildId);
-      expect(before.kind).toBe("found");
+      // Dashboard と同じ手順: 保存してから config:update を発行する
+      await seedGuildConfig(testGuildId, { whitelistedChannelIds: ["new"], version: 2 });
+      await redis.publish("config:update", JSON.stringify({ guildId: testGuildId, version: 2 }));
 
-      await repository.saveConfig({
-        guildId: testGuildId,
-        allowAllChannels: false,
-        whitelistedChannelIds: ["new"],
-        version: 2,
-        updatedAt: "2026-08-12T01:00:00.000Z",
-      });
+      await vi.waitFor(async () => expect(await whitelistOf(repository)).toEqual(["new"]));
+    });
+  });
 
-      const after = await repository.getConfig(testGuildId);
-      expect(after.kind).toBe("found");
-      if (after.kind === "found") {
-        expect(after.data.whitelistedChannelIds).toEqual(["new"]);
-      }
+  describe("購読用の接続", () => {
+    let named: RedisChannelConfigRepository;
+    let connectionName: string;
+
+    /** 他のテストの接続と区別できるよう、購読用の接続に名前を付ける */
+    const connectionIds = async (): Promise<number[]> =>
+      (await redis.clientList()).filter((c) => c.name === connectionName).map((c) => c.id);
+
+    beforeEach(() => {
+      connectionName = `sub-${testGuildId}`;
+      const duplicate = redis.duplicate.bind(redis);
+      vi.spyOn(redis, "duplicate").mockImplementationOnce(() => duplicate({ name: connectionName }));
+      named = new RedisChannelConfigRepository(redis);
+    });
+
+    afterEach(async () => {
+      await named.shutdown();
+      vi.restoreAllMocks();
+    });
+
+    it("切断中に変わった設定を、再接続後に読み直す（#690）", async () => {
+      await named.start();
+      const config = await seedGuildConfig(testGuildId, { whitelistedChannelIds: ["old"] });
+      expect(await whitelistOf(named)).toEqual(["old"]);
+
+      // 切断と保存を不可分に行い、通知は出さない。切断中に通知が失われた状態と同じになる
+      const [id] = await connectionIds();
+      await redis
+        .multi()
+        .clientKill({ filter: "ID", id })
+        .set(configKey(testGuildId), JSON.stringify({ ...config, whitelistedChannelIds: ["new"], version: 2 }))
+        .exec();
+
+      await vi.waitFor(async () => expect(await whitelistOf(named)).toEqual(["new"]), 5000);
+    });
+
+    it("購読の成立を待たずに終了しても、接続を残さない（#716）", async () => {
+      const starting = named.start();
+      await named.shutdown();
+      await starting;
+
+      await vi.waitFor(async () => expect(await connectionIds()).toEqual([]));
     });
   });
 

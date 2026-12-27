@@ -151,28 +151,4 @@ describe("MediaHandler", () => {
       expect(videos).toEqual([]);
     });
   });
-
-  describe("filterPhotos", () => {
-    it("画像メディアのみをフィルタリングする", () => {
-      const media: TweetMedia[] = [
-        { url: mediaUrl("photo.jpg"), thumbnailUrl: "", type: "photo" },
-        { url: mediaUrl("video.mp4"), thumbnailUrl: "", type: "video" },
-        { url: mediaUrl("photo2.jpg"), thumbnailUrl: "", type: "photo" },
-      ];
-
-      const photos = mediaHandler.filterPhotos(media);
-
-      expect(photos).toHaveLength(2);
-      expect(photos[0].url).toBe(mediaUrl("photo.jpg"));
-      expect(photos[1].url).toBe(mediaUrl("photo2.jpg"));
-    });
-
-    it("画像がない場合は空配列を返す", () => {
-      const media: TweetMedia[] = [{ url: mediaUrl("video.mp4"), thumbnailUrl: "", type: "video" }];
-
-      const photos = mediaHandler.filterPhotos(media);
-
-      expect(photos).toEqual([]);
-    });
-  });
 });

@@ -2,24 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BanEntry } from "#/core/models/BanEntry.js";
 
-vi.mock("#/db/init.js", () => ({
-  redis: {
-    sAdd: vi.fn(),
-    sRem: vi.fn(),
-    sIsMember: vi.fn(),
-    sMembers: vi.fn(),
-    set: vi.fn(),
-    get: vi.fn(),
-    del: vi.fn(),
-  },
-}));
-
 vi.mock("#/utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { redis } from "#/db/init.js";
 import { RedisBanRepository } from "#/infrastructure/db/RedisBanRepository.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
+
+const redis = {
+  sAdd: vi.fn(),
+  sRem: vi.fn(),
+  sIsMember: vi.fn(),
+  sMembers: vi.fn(),
+  set: vi.fn(),
+  get: vi.fn(),
+  del: vi.fn(),
+} as unknown as AppRedisClient;
 
 const makeUserEntry = (overrides: Partial<BanEntry> = {}): BanEntry => ({
   targetId: "user-1",
@@ -43,7 +41,7 @@ describe("RedisBanRepository", () => {
   let repo: RedisBanRepository;
 
   beforeEach(() => {
-    repo = new RedisBanRepository();
+    repo = new RedisBanRepository(redis);
     vi.clearAllMocks();
   });
 
@@ -151,36 +149,6 @@ describe("RedisBanRepository", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].targetId).toBe("user-1");
-    });
-  });
-
-  describe("getBan", () => {
-    it("存在するエントリを返す（ユーザー）", async () => {
-      const entry = makeUserEntry();
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(entry));
-
-      const result = await repo.getBan("user-1", "user");
-
-      expect(result).toEqual(entry);
-      expect(redis.get).toHaveBeenCalledWith("app:ban:user:user-1");
-    });
-
-    it("存在するエントリを返す（サーバー）", async () => {
-      const entry = makeGuildEntry();
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(entry));
-
-      const result = await repo.getBan("guild-1", "guild");
-
-      expect(result).toEqual(entry);
-      expect(redis.get).toHaveBeenCalledWith("app:ban:guild:guild-1");
-    });
-
-    it("存在しない場合 null を返す", async () => {
-      vi.mocked(redis.get).mockResolvedValue(null);
-
-      const result = await repo.getBan("user-999", "user");
-
-      expect(result).toBeNull();
     });
   });
 });

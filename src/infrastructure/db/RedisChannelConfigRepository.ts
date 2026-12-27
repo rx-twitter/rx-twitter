@@ -1,6 +1,6 @@
 import type { ConfigResult, GuildConfig, IChannelConfigRepository } from "@rx-twitter/shared";
 
-import { redis } from "#/db/init.js";
+import type { AppRedisClient } from "#/infrastructure/db/redisClient.js";
 import logger from "#/utils/logger.js";
 
 /**
@@ -16,33 +16,34 @@ interface CacheEntry {
  * P0対応: RedisChannelConfigRepository実装
  * LRUキャッシュ + Redis永続ストレージ + Pub/Sub更新通知
  */
-export class RedisChannelConfigRepository implements IChannelConfigRepository {
+export class RedisChannelConfigRepository implements Pick<IChannelConfigRepository, "getConfig"> {
   private readonly cache: Map<string, CacheEntry> = new Map();
   private readonly maxCacheSize: number = 1000;
   private readonly revalidateIntervalMs: number = 5 * 60 * 1000; // 5分
   private readonly degradedModeCheckIntervalMs: number = 30 * 1000; // 30秒
-  private subscriber: typeof redis | null = null;
-  private isSubscribed: boolean = false;
-  private healthCheckTimer: NodeJS.Timeout | null = null;
+  private subscriber: AppRedisClient | null = null;
+  /** 最初の購読が済んだか。以後の再購読は node-redis が行う */
+  private hasSubscribed: boolean = false;
   private degradedModeTimer: NodeJS.Timeout | null = null;
 
-  constructor() {
-    this.initializeSubscriber();
-  }
+  constructor(
+    private readonly redis: AppRedisClient,
+    private readonly now: () => number = () => Date.now()
+  ) {}
 
   /**
    * P0: 起動時ヘルスチェック
    */
   async performHealthCheck(): Promise<boolean> {
     try {
-      const pong = await redis.ping();
+      const pong = await this.redis.ping();
       if (pong !== "PONG") {
         logger.error("[ConfigRepo] Health check failed: unexpected PING response");
         return false;
       }
 
       // スキーマバージョンの確認
-      const schemaVersion = await redis.get("app:config:schema_version");
+      const schemaVersion = await this.redis.get("app:config:schema_version");
       if (!schemaVersion) {
         logger.warn("[ConfigRepo] Schema version not found, may need reseed");
       }
@@ -56,65 +57,55 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   }
 
   /**
-   * P0: Redis健全性チェック
+   * 設定の更新通知を購読する。購読が成立するか、失敗が決まるまで待つ
+   *
+   * 失敗しても例外は投げず、劣化モード（定期的な再検証）で動作を続ける。
    */
-  async isRedisHealthy(): Promise<boolean> {
+  async start(): Promise<void> {
+    // Pub/Sub 専用の接続
+    const subscriber = this.redis.duplicate();
+    this.subscriber = subscriber;
+    this.startDegradedModeMonitoring();
+
+    subscriber.on("error", (err) => {
+      logger.error("[ConfigRepo] Subscriber error:", err);
+    });
+    // node-redis は再接続すると、購読をやり直してから ready を出す
+    subscriber.on("ready", () => {
+      if (!this.hasSubscribed) return;
+      // 切断中の更新通知は届かないため、キャッシュが古い可能性がある
+      this.cache.clear();
+      logger.info("[ConfigRepo] Pub/Sub subscriber reconnected, cache cleared");
+    });
+
     try {
-      const pong = await redis.ping();
-      return pong === "PONG";
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Pub/Subサブスクライバーの初期化
-   */
-  private async initializeSubscriber(): Promise<void> {
-    try {
-      // 新しいRedis接続を作成（Pub/Sub専用）
-      this.subscriber = redis.duplicate();
-
-      // error ハンドラを先に設定
-      this.subscriber.on("error", (err) => {
-        logger.error("[ConfigRepo] Subscriber error:", err);
-        this.isSubscribed = false;
-      });
-
-      // connect メソッドが存在する場合のみ呼び出す
-      if (typeof this.subscriber.connect === "function" && !this.subscriber.isOpen) {
-        await this.subscriber.connect();
-      }
-
-      // config:update チャンネルを購読
-      await this.subscriber.subscribe("config:update", (message) => {
+      await subscriber.connect();
+      await subscriber.subscribe("config:update", (message) => {
         this.handleConfigUpdate(message);
       });
-
-      this.isSubscribed = true;
-      logger.info("[ConfigRepo] Pub/Sub subscriber initialized");
-
-      // P0: 劣化モード監視を開始
-      this.startDegradedModeMonitoring();
     } catch (err) {
+      // 待っている間に shutdown() が接続を閉じた場合は、失敗ではない
+      if (this.subscriber !== subscriber) return;
       logger.error("[ConfigRepo] Failed to initialize subscriber:", err);
-      this.isSubscribed = false;
-
-      // P0: 購読失敗時は劣化モードで動作
-      this.startDegradedModeMonitoring();
+      return;
     }
+
+    if (this.subscriber !== subscriber) return;
+    this.hasSubscribed = true;
+    logger.info("[ConfigRepo] Pub/Sub subscriber initialized");
+  }
+
+  /** 更新通知を受け取れる状態か */
+  private isSubscribed(): boolean {
+    return this.hasSubscribed && this.subscriber?.isReady === true;
   }
 
   /**
    * P0: 劣化モード監視（Pub/Sub切断時の代替手段）
    */
   private startDegradedModeMonitoring(): void {
-    if (this.degradedModeTimer) {
-      clearInterval(this.degradedModeTimer);
-    }
-
     this.degradedModeTimer = setInterval(async () => {
-      if (this.isSubscribed) {
+      if (this.isSubscribed()) {
         // Pub/Sub正常時はスキップ
         return;
       }
@@ -124,11 +115,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
 
       // 全キャッシュエントリのバージョンを再検証
       for (const [guildId] of this.cache) {
-        try {
-          await this.revalidateConfig(guildId);
-        } catch (err) {
-          logger.error(`[ConfigRepo] Failed to revalidate ${guildId} in degraded mode:`, err);
-        }
+        await this.revalidateConfig(guildId);
       }
     }, this.degradedModeCheckIntervalMs);
   }
@@ -154,7 +141,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   private async fetchFromRedis(guildId: string): Promise<ConfigResult> {
     try {
       const key = `app:guild:${guildId}:config`;
-      const data = await redis.get(key);
+      const data = await this.redis.get(key);
 
       if (!data) {
         return { kind: "not_found" };
@@ -182,7 +169,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   }
 
   /**
-   * バージョンベースの再検証
+   * バージョンベースの再検証。Redis に届かないときは今のキャッシュを使い続ける
    */
   private async revalidateConfig(guildId: string): Promise<void> {
     const cached = this.cache.get(guildId);
@@ -190,7 +177,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
       return;
     }
 
-    const now = Date.now();
+    const now = this.now();
     if (now - cached.cachedAt < this.revalidateIntervalMs) {
       // まだ再検証不要
       return;
@@ -227,7 +214,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
 
     // 最も古いエントリを削除
     let oldestKey: string | null = null;
-    let oldestTime = Date.now();
+    let oldestTime = this.now();
 
     for (const [key, entry] of this.cache.entries()) {
       if (entry.cachedAt < oldestTime) {
@@ -250,9 +237,7 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
     const cached = this.cache.get(guildId);
     if (cached) {
       // 再検証が必要か確認（非同期で実行）
-      this.revalidateConfig(guildId).catch((err) => {
-        logger.error(`[ConfigRepo] Failed to revalidate ${guildId}:`, err);
-      });
+      void this.revalidateConfig(guildId);
 
       return { kind: "found", data: cached.config };
     }
@@ -265,34 +250,12 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
       this.evictLRU();
       this.cache.set(guildId, {
         config: result.data,
-        cachedAt: Date.now(),
+        cachedAt: this.now(),
         version: result.data.version,
       });
     }
 
     return result;
-  }
-
-  /**
-   * ギルド設定を保存（Dashboard側で使用）
-   */
-  async saveConfig(config: GuildConfig): Promise<void> {
-    const key = `app:guild:${config.guildId}:config`;
-    await redis.set(key, JSON.stringify(config));
-
-    // キャッシュを無効化
-    this.cache.delete(config.guildId);
-
-    logger.info(`[ConfigRepo] Saved config for guild ${config.guildId}, version ${config.version}`);
-  }
-
-  /**
-   * 設定更新を通知（Dashboard側で使用）
-   */
-  async notifyUpdate(guildId: string, version: number): Promise<void> {
-    const message = JSON.stringify({ guildId, version, updatedAt: new Date().toISOString() });
-    await redis.publish("config:update", message);
-    logger.info(`[ConfigRepo] Published update notification for guild ${guildId}`);
   }
 
   /**
@@ -306,21 +269,25 @@ export class RedisChannelConfigRepository implements IChannelConfigRepository {
   }
 
   /**
-   * Graceful shutdown
+   * 購読をやめ、タイマーと接続を片付ける。start() の途中でも呼べる
    */
   async shutdown(): Promise<void> {
-    if (this.healthCheckTimer) {
-      clearInterval(this.healthCheckTimer);
-    }
-
     if (this.degradedModeTimer) {
       clearInterval(this.degradedModeTimer);
+      this.degradedModeTimer = null;
     }
 
-    if (this.subscriber) {
-      await this.subscriber.unsubscribe();
-      await this.subscriber.quit();
-      this.subscriber = null;
+    const subscriber = this.subscriber;
+    const wasSubscribed = this.isSubscribed();
+    this.subscriber = null;
+    this.hasSubscribed = false;
+
+    if (subscriber && wasSubscribed) {
+      await subscriber.unsubscribe();
+      await subscriber.quit();
+    } else if (subscriber) {
+      // 接続や購読の途中、または切断中は応答を待てないため、すぐに閉じる
+      subscriber.destroy();
     }
 
     this.cache.clear();

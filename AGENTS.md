@@ -13,7 +13,7 @@
 | ランタイム           | Node.js 24+                 |
 | 言語                 | TypeScript (ES2022, strict) |
 | Bot フレームワーク   | discord.js v14              |
-| キャッシュ / Pub/Sub | Redis 8 (ioredis)           |
+| キャッシュ / Pub/Sub | Redis 8 (node-redis)        |
 | テスト               | Vitest                      |
 | Lint / Format        | oxlint / oxfmt              |
 | パッケージ管理       | npm workspaces              |
@@ -32,21 +32,22 @@ Bot は以下の外部 API からツイート情報を取得する。型定義�
 ```
 src/
 ├── adapters/           # 外部サービスとの接続
-│   ├── discord/        #   EmbedBuilder, MessageHandler
-│   └── twitter/        #   FxTwitterAdapter, VxTwitterAdapter, TwitterAdapter
-├── config/             # アプリ設定 (config.ts)
+│   ├── discord/        #   イベントのハンドラ、返信の組み立てと送信
+│   └── twitter/        #   ツイートの取得と Tweet への変換
+├── config/             # アプリ設定 (config.ts, env.ts)
 ├── core/               # ビジネスロジック（依存性なし）
 │   ├── models/         #   Tweet 型定義 (ADT)
 │   └── services/       #   TweetProcessor, MediaHandler, ChannelConfigService
-├── db/                 # Redis 接続・初期化
 ├── fxtwitter/          # FxTwitter API クライアント
 ├── infrastructure/     # 外部リソース実装
-│   ├── db/             #   RedisChannelConfigRepository, RedisReplyLogger
+│   ├── db/             #   redisClient と各 Repository
 │   ├── filesystem/     #   FileManager
-│   └── http/           #   HttpClient, HealthServer, VideoDownloader
-├── utils/              # ユーティリティ (logger, cleanupOrphanedConfigs)
+│   ├── http/           #   HttpClient, HealthServer, VideoDownloader
+│   └── stream/         #   AnnouncementStreamConsumer
+├── utils/              # ロガー
 ├── vxtwitter/          # VxTwitter API クライアント
-└── index.ts            # エントリポイント（DI コンテナ兼用）
+├── composition.ts      # Composition Root（依存の組み立て）
+└── index.ts            # エントリポイント（イベントの登録、起動と終了）
 tests/
 ├── unit/               # 単体テスト（モック使用）
 ├── integration/        # 結合テスト（実 Redis / 実 API を使うものは明示フラグでオプトイン）
@@ -67,20 +68,22 @@ packages/
 - **Core** (`src/core/`): ビジネスロジック。外部依存ゼロ。Pure TypeScript。
 - **Adapters** (`src/adapters/`): Core と外部の橋渡し。インターフェース定義＋実装。
 - **Infrastructure** (`src/infrastructure/`): 外部リソース (Redis, HTTP, FS) の具体的実装。
-- **Entry Point** (`src/index.ts`): DI のルート。全依存性を手動で注入する。
+- **Composition Root** (`src/composition.ts`): 全依存性を手動で注入する。読み込むだけでは接続も起動もしない。
+- **Entry Point** (`src/index.ts`): 環境の読み込み、イベントの登録、起動と終了だけを行う。
 
 ### 依存性注入パターン
 
 ```typescript
 // コンストラクタインジェクションが基本
-const repository = new RedisChannelConfigRepository();
-const service = new ChannelConfigService(repository); // 依存性を注入
+const redis = createRedisClient(env.redisUrl);
+const repository = new RedisChannelConfigRepository(redis);
+const service = new ChannelConfigService(repository, env.fallbackPolicies);
 
-// TwitterAdapter はファクトリメソッド
-const adapter = TwitterAdapter.createDefault(); // ← 内部で Vx/Fx を composition
+// 組み立ては createApp にまとめ、本番と E2E の両方から使う
+const app = createApp({ redis, client /* ... */ });
 ```
 
-**ルール**: `src/index.ts` でのみ DI ワイヤリングを行う。それ以外のファイルで new による依存解決をしない。
+**ルール**: DI ワイヤリングは `src/composition.ts` で行う。Redis と Discord のクライアントのように起動と終了を伴うものだけ、`src/index.ts` で作って渡す。それ以外のファイルで new による依存解決をしない（ADR 0011）。
 
 ## 設計のルール
 
@@ -136,7 +139,7 @@ DDD、Clean Architecture、Onion Architecture、Hexagonal Architecture などの
 Composition Root:
 
 - Repository、Service、Client などのインスタンス生成と依存関係の組み立ては、Composition Root に集約する
-- Composition Root はアプリの起動処理（`src/index.ts`）に置く。業務ロジックは書かない
+- Composition Root は `src/composition.ts` に置き、アプリの起動処理（`src/index.ts`）から呼ぶ。どちらにも業務ロジックは書かない
 
 禁止すること:
 
@@ -199,7 +202,7 @@ DI フレームワーク:
 | ----------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
 | **Lint**    | `npm run lint` (oxlint)               | `src/` および `tests/` 以下の全 TypeScript を oxlint でチェック。警告・エラーともにゼロ必須。 |
 | **Compile** | `npm run compile:test` (tsc --noEmit) | TypeScript コンパイルエラーゼロ。パスエイリアス `#/` の解決も含む。                           |
-| **Build**   | `npm run build`                       | 本番ビルドが正常に完了すること（clean → shared ビルド → tsc → tsc-alias）。                   |
+| **Build**   | `npm run build`                       | 本番ビルドが正常に完了すること（clean → shared ビルド → tsc）。                   |
 
 実装・変更を行ったら、作業完了前に必ず `npm run lint` (`oxlint src/ tests/`) と `npm run compile:test` (`tsc --noEmit`) を実行し、通過を確認する。
 
@@ -304,7 +307,7 @@ scope は省略可能。description は日本語でも英語でもよいが、�
   docker rm -f twrx-test-redis
   ```
 
-  被験体（Repository 等）と同じ Redis 接続（`#/db/init` の `redis`）でテストデータを書くこと。別クライアントを立てて書き込むと「書いたのに読めない」状態を作り込み、結合を検証できない。
+  被験体（Repository 等）と同じ Redis 接続（コンストラクタに渡した `redis`）でテストデータを書くこと。別クライアントを立てて書き込むと「書いたのに読めない」状態を作り込み、結合を検証できない。
 
 - **未実行を成功扱いにしない**: 依存が無いときに `if (!available) return;` で早期 return すると、テストが緑のまま何も検証しない。依存の有無は `skipIf` で表明し、実行されなかったことがレポートに `skipped` として残るようにする。
 

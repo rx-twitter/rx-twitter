@@ -1,33 +1,11 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 
-import { IFileManager } from "#/adapters/discord/MessageHandler.js";
 import logger from "#/utils/logger.js";
 
 /**
  * ファイルシステム操作を担当
  */
-export class FileManager implements IFileManager {
-  constructor(private readonly baseTmpDir: string) {}
-
-  /**
-   * 一時ディレクトリを作成
-   * @returns 作成したディレクトリのパス
-   */
-  async createTempDirectory(): Promise<string> {
-    try {
-      await fs.mkdir(this.baseTmpDir, { recursive: true });
-      logger.debug(`Temporary directory created: ${this.baseTmpDir}`);
-      return this.baseTmpDir;
-    } catch (error) {
-      logger.error("Failed to create temp directory", {
-        error: error instanceof Error ? error.message : String(error),
-        path: this.baseTmpDir,
-      });
-      throw error;
-    }
-  }
-
+export class FileManager {
   /**
    * 指定パスにディレクトリを作成
    * @param dirPath ディレクトリパス
@@ -80,29 +58,5 @@ export class FileManager implements IFileManager {
       });
       return [];
     }
-  }
-
-  /**
-   * ファイルが存在するか確認
-   * @param filePath ファイルパス
-   * @returns 存在する場合true
-   */
-  async exists(filePath: string): Promise<boolean> {
-    try {
-      await fs.access(filePath);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * ファイルのフルパスを取得
-   * @param dir ディレクトリパス
-   * @param filename ファイル名
-   * @returns フルパス
-   */
-  getFullPath(dir: string, filename: string): string {
-    return path.join(dir, filename);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createMockTweet } from "../../../fixtures/mock-tweets.js";
-import { ITwitterAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import { ITwitterAdapter } from "#/adapters/twitter/TweetFetcher.js";
 import { TwitterAdapter } from "#/adapters/twitter/TwitterAdapter.js";
 
 describe("TwitterAdapter", () => {
@@ -63,14 +63,6 @@ describe("TwitterAdapter", () => {
 
       expect(result).toEqual(mockTweet);
       expect(fallbackAdapter.fetchTweet).toHaveBeenCalled();
-    });
-  });
-
-  describe("createDefault", () => {
-    it("デフォルトインスタンスを作成できる", () => {
-      const adapter = TwitterAdapter.createDefault();
-
-      expect(adapter).toBeInstanceOf(TwitterAdapter);
     });
   });
 });
