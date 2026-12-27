@@ -14,7 +14,7 @@ import {
   TranslationInteractionHandler,
 } from "#/adapters/discord/TranslationInteractionHandler.js";
 import { buildLanguageMenuRow } from "#/adapters/discord/translationLanguageMenu.js";
-import type { ITweetTranslationAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import type { ITweetTranslationAdapter } from "#/adapters/twitter/TweetFetcher.js";
 import type { Tweet } from "#/core/models/Tweet.js";
 import logger from "#/utils/logger.js";
 import { createMockTweet, createMockTweetAuthor } from "../../../fixtures/mock-tweets.js";

@@ -1,6 +1,6 @@
 import { MessageFlags, type ButtonInteraction, type Interaction, type StringSelectMenuInteraction } from "discord.js";
 
-import type { ITweetTranslationAdapter } from "#/adapters/twitter/BaseTwitterAdapter.js";
+import type { ITweetTranslationAdapter } from "#/adapters/twitter/TweetFetcher.js";
 import { isSameLanguage, isVxTranslationLanguage, toVxTranslationLang } from "#/adapters/twitter/vxTranslationLang.js";
 import type { Tweet } from "#/core/models/Tweet.js";
 import logger from "#/utils/logger.js";
